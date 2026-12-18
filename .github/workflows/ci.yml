@@ -35,7 +35,7 @@ jobs:
         env:
           CGO_ENABLED: "0"
         run: |
-          for target in darwin/arm64 darwin/amd64 windows/amd64 windows/arm64 linux/amd64 linux/arm64 freebsd/amd64; do
+          for target in darwin/arm64 darwin/amd64 windows/amd64 windows/arm64 linux/amd64 linux/arm64 freebsd/amd64 openbsd/amd64 netbsd/amd64; do
             echo "::group::$target"
             GOOS=${target%/*} GOARCH=${target#*/} go vet ./...
             GOOS=${target%/*} GOARCH=${target#*/} go build ./...

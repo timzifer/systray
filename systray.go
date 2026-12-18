@@ -61,7 +61,8 @@ const (
 
 // Point is a screen position with a top-left origin on the primary screen.
 // Units are points on macOS; on Windows pixels as the process sees them, which
-// depends on its DPI awareness (physical pixels when per-monitor aware).
+// depends on its DPI awareness (physical pixels when per-monitor aware); on
+// Linux whatever the StatusNotifierItem host sends, often 0, 0 on Wayland.
 type Point struct{ X, Y float64 }
 
 // Rect is a screen rectangle in the same space as Point.
