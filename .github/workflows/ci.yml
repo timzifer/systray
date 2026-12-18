@@ -8,32 +8,32 @@ on:
 permissions:
   contents: read
 
+# Own runners on the agent host: "agents" runs pull requests, "agents-main" only pushes to main. The runners
+# are long-lived and share their Go module and build caches: no Actions cache anywhere (cache: false), it would
+# upload other projects' data.
 jobs:
-  ci:
-    # Self-hosted runners: "agents" for pull requests and branches, "agents-main" for pushes to main
-    runs-on: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'agents-main' || 'agents' }}
-    env:
-      CGO_ENABLED: "0"
+  test:
+    runs-on: ${{ github.event_name == 'push' && 'agents-main' || 'agents' }}
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-          # The runners are long-lived and share their Go module and build caches across repositories.
-          # Saving them to the GitHub cache would upload gigabytes of other projects' data and stall.
           cache: false
-      - name: Generated code is current
-        run: |
-          go generate ./...
-          git diff --exit-code
       - name: gofmt
-        run: test -z "$(gofmt -l $(git ls-files '*.go'))" || { gofmt -l $(git ls-files '*.go'); exit 1; }
-      - name: Test
-        run: go test ./...
-      # The runners are Linux only: the other targets are cross-compiled.
-      # TestBind (internal/cocoa) needs a Mac; run it there by hand:
-      # go test ./internal/cocoa
-      - name: Vet and build every target without cgo
+        run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
+      - name: go mod tidy is clean
+        run: go mod tidy -diff
+      - name: generated files are up to date
+        run: go generate ./... && git diff --exit-code
+      - run: go vet ./...
+      - run: go test -race -count=1 ./...
+      # The runners are Linux: every other target is cross-compiled. TestBind (internal/cocoa) checks
+      # symbols.txt against AppKit and needs a Mac; run `go test ./internal/cocoa` there.
+      - name: vet and build every target without cgo
+        env:
+          CGO_ENABLED: "0"
         run: |
           for target in darwin/arm64 darwin/amd64 windows/amd64 windows/arm64 linux/amd64 linux/arm64 freebsd/amd64; do
             echo "::group::$target"
@@ -41,3 +41,34 @@ jobs:
             GOOS=${target%/*} GOARCH=${target#*/} go build ./...
             echo "::endgroup::"
           done
+
+  lint:
+    runs-on: ${{ github.event_name == 'push' && 'agents-main' || 'agents' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.15
+          # Several runners share one user on the CI VM: let their lint runs overlap. The runners keep
+          # golangci-lint's cache themselves (no Actions cache).
+          args: --allow-parallel-runners
+          skip-cache: true
+
+  vulncheck:
+    runs-on: ${{ github.event_name == 'push' && 'agents-main' || 'agents' }}
+    timeout-minutes: 15
+    steps:
+      # Plain govulncheck instead of golang/govulncheck-action: the action's post step (cache save) hung
+      # for the full job timeout on the shared runners (trellis).
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+          check-latest: true
+          cache: false
+      - run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...

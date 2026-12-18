@@ -362,3 +362,11 @@ func newImage(icon Icon, height float64) objc.ID {
 	img.Send(cocoa.SelSetTemplate, icon.template)
 	return img
 }
+
+// emit queues a callback on the tray's event goroutine.
+// It moves to systray.go once a second backend uses it.
+func (t *Tray) emit(fn func()) {
+	if fn != nil {
+		t.events.push(fn)
+	}
+}
