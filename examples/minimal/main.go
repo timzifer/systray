@@ -94,7 +94,7 @@ func app(ctx context.Context, quit func()) error {
 	if err != nil {
 		return err
 	}
-	defer tray.Close()
+	defer func() { _ = tray.Close() }()
 
 	<-ctx.Done()
 	return nil

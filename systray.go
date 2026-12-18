@@ -177,10 +177,3 @@ func (t *Tray) Close() error {
 	t.events.close()
 	return nil
 }
-
-// emit queues a callback on the tray's event goroutine.
-func (t *Tray) emit(fn func()) {
-	if fn != nil {
-		t.events.push(fn)
-	}
-}
