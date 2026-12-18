@@ -23,23 +23,6 @@ const (
 	libSystemPath = "/usr/lib/libSystem.B.dylib"
 )
 
-type classSlot struct {
-	name string
-	ptr  *objc.Class
-}
-
-type selectorSlot struct {
-	name string
-	ptr  *objc.SEL
-}
-
-type check struct {
-	class  *objc.Class
-	sel    *objc.SEL
-	static bool
-	spell  string
-}
-
 var (
 	bindOnce sync.Once
 	bindErr  error
@@ -59,8 +42,8 @@ func Bind() error {
 }
 
 func bind() error {
-	if _, err := purego.Dlopen(appKitPath, purego.RTLD_GLOBAL|purego.RTLD_NOW); err != nil {
-		return fmt.Errorf("systray: loading AppKit: %w", err)
+	if err := symbols.Resolve("systray (AppKit)", appKitPath); err != nil {
+		return err
 	}
 	libSystem, err := purego.Dlopen(libSystemPath, purego.RTLD_GLOBAL|purego.RTLD_NOW)
 	if err != nil {
@@ -83,32 +66,6 @@ func bind() error {
 		purego.RegisterLibFunc(fn.ptr, libSystem, fn.name)
 	}
 	dispatchTramp = purego.NewCallback(runDispatched)
-
-	var missing []string
-	for _, c := range classTable {
-		*c.ptr = objc.GetClass(c.name)
-		if *c.ptr == 0 {
-			missing = append(missing, "class "+c.name)
-		}
-	}
-	for _, s := range selectorTable {
-		*s.ptr = objc.RegisterName(s.name)
-	}
-	if len(missing) > 0 {
-		return fmt.Errorf("systray: AppKit lacks %v", missing)
-	}
-	for _, c := range checkTable {
-		probe := SelInstancesRespondToSelector
-		if c.static {
-			probe = SelRespondsToSelector
-		}
-		if !objc.Send[bool](objc.ID(*c.class), probe, *c.sel) {
-			missing = append(missing, c.spell)
-		}
-	}
-	if len(missing) > 0 {
-		return fmt.Errorf("systray: AppKit does not answer %v", missing)
-	}
 	return nil
 }
 

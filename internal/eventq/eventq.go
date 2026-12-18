@@ -1,11 +1,12 @@
-package systray
+// Package eventq runs callbacks one at a time on a goroutine of their own.
+package eventq
 
 import "sync"
 
-// eventQueue runs callbacks one at a time on its own goroutine. push never
+// Queue runs callbacks one at a time on its own goroutine. Push never
 // blocks, so the UI thread can hand off an event and return to the run loop
 // however slow the handler is.
-type eventQueue struct {
+type Queue struct {
 	mu     sync.Mutex
 	queue  []func()
 	wake   chan struct{}
@@ -13,13 +14,14 @@ type eventQueue struct {
 	done   chan struct{}
 }
 
-func newEventQueue() *eventQueue {
-	q := &eventQueue{wake: make(chan struct{}, 1), done: make(chan struct{})}
+// New starts a queue.
+func New() *Queue {
+	q := &Queue{wake: make(chan struct{}, 1), done: make(chan struct{})}
 	go q.loop()
 	return q
 }
 
-func (q *eventQueue) push(fn func()) {
+func (q *Queue) Push(fn func()) {
 	q.mu.Lock()
 	if q.closed {
 		q.mu.Unlock()
@@ -33,9 +35,9 @@ func (q *eventQueue) push(fn func()) {
 	}
 }
 
-// close stops accepting events; queued ones still run. It does not wait, so
+// Close stops accepting events; queued ones still run. It does not wait, so
 // it is safe to call from a callback.
-func (q *eventQueue) close() {
+func (q *Queue) Close() {
 	q.mu.Lock()
 	q.closed = true
 	q.mu.Unlock()
@@ -45,7 +47,7 @@ func (q *eventQueue) close() {
 	}
 }
 
-func (q *eventQueue) loop() {
+func (q *Queue) loop() {
 	defer close(q.done)
 	for {
 		q.mu.Lock()
@@ -64,3 +66,6 @@ func (q *eventQueue) loop() {
 		}
 	}
 }
+
+// Done is closed once Close was called and every queued callback ran.
+func (q *Queue) Done() <-chan struct{} { return q.done }

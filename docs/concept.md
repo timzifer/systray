@@ -175,9 +175,17 @@ GNOME shows SNI only with the AppIndicator extension — documented, not fixed.
 4. Attention state (`SetAttention(bool)`): SNI `NeedsAttention`; macOS swaps
    to an alternate image; Windows swaps the icon.
 5. Icons from `image.Image`, several sizes, light/dark variants.
-6. Notifications in `systray/notify`: Windows balloon (`NIF_INFO`),
-   `org.freedesktop.Notifications`; macOS `UNUserNotificationCenter` only
-   inside an app bundle.
+6. Notifications in `systray/notify` (macOS done): `UNUserNotificationCenter`,
+   which serves only processes inside an app bundle with a bundle identifier
+   (`New` checks `[[NSBundle mainBundle] bundleIdentifier]` and returns
+   `ErrNoBundle`; without it `currentNotificationCenter` raises and kills the
+   process). The center has one delegate per process, so there is one open
+   `Notifier`. Its bindings live in `internal/unotify` with their own
+   `symbols.txt`, so trays that never notify do not load the framework.
+   Completion handlers the system passes in are called through the block
+   ABI directly (`objcbind.CallBlock`): purego's `Block.Invoke` only knows
+   blocks purego made. Later: Windows (toast via WinRT, or the tray's balloon
+   `NIF_INFO`), `org.freedesktop.Notifications`.
 
 ## Fyne compatibility
 

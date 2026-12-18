@@ -1,4 +1,4 @@
-package systray
+package eventq
 
 import (
 	"sync"
@@ -7,19 +7,19 @@ import (
 )
 
 func TestEventQueueOrderAndClose(t *testing.T) {
-	q := newEventQueue()
+	q := New()
 	var mu sync.Mutex
 	var got []int
 	for i := range 100 {
-		q.push(func() {
+		q.Push(func() {
 			mu.Lock()
 			got = append(got, i)
 			mu.Unlock()
 		})
 	}
-	q.close()
+	q.Close()
 	select {
-	case <-q.done:
+	case <-q.Done():
 	case <-time.After(5 * time.Second):
 		t.Fatal("queue did not drain after close")
 	}
@@ -31,14 +31,14 @@ func TestEventQueueOrderAndClose(t *testing.T) {
 			t.Fatalf("callback %d ran as #%d", v, i)
 		}
 	}
-	q.push(func() { t.Error("callback ran after close") })
+	q.Push(func() { t.Error("callback ran after close") })
 }
 
 func TestEventQueueCloseFromCallback(t *testing.T) {
-	q := newEventQueue()
-	q.push(q.close)
+	q := New()
+	q.Push(q.Close)
 	select {
-	case <-q.done:
+	case <-q.Done():
 	case <-time.After(5 * time.Second):
 		t.Fatal("close from a callback deadlocked")
 	}
