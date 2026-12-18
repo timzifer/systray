@@ -12,6 +12,7 @@ package notify
 import (
 	"context"
 	"errors"
+	"fmt"
 	"sync"
 
 	"github.com/timzifer/systray/internal/eventq"
@@ -23,8 +24,10 @@ var (
 	// ErrNoBundle is returned by New on macOS when the process does not run
 	// from an application bundle with a bundle identifier.
 	ErrNoBundle = errors.New("notify: macOS notifications need an application bundle with a bundle identifier (see tools/bundle)")
-	// ErrDenied is returned by Authorize when the user (or a policy) does
-	// not allow notifications.
+	// ErrDenied is returned by Authorize when notifications are not allowed:
+	// the user or a policy refused, or macOS does not know the application
+	// at all. The latter happens for bundles it cannot register, such as one
+	// under /tmp; build into ~/Applications or another regular folder.
 	ErrDenied = errors.New("notify: notifications are not allowed for this application")
 	// ErrInUse is returned by New while another Notifier is open: the
 	// notification center has one delegate per process.
@@ -130,3 +133,23 @@ func (n *Notifier) check() error {
 	}
 	return nil
 }
+
+// SystemError is an error the platform's notification service reported.
+type SystemError struct {
+	Domain  string // macOS: the NSError domain, e.g. UNErrorDomain
+	Code    int
+	Message string
+}
+
+func (e *SystemError) Error() string {
+	return fmt.Sprintf("notify: %s (%s %d)", e.Message, e.Domain, e.Code)
+}
+
+// Is makes errors.Is(err, ErrDenied) hold for the service's own "not
+// allowed" error.
+func (e *SystemError) Is(target error) bool {
+	return target == ErrDenied && e.Domain == "UNErrorDomain" && e.Code == unErrorCodeNotificationsNotAllowed
+}
+
+// unErrorCodeNotificationsNotAllowed is UNErrorCodeNotificationsNotAllowed.
+const unErrorCodeNotificationsNotAllowed = 1

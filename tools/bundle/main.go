@@ -1,13 +1,16 @@
 // Command bundle wraps an executable into a minimal macOS application bundle,
 // enough for APIs that want a bundle identifier, such as notifications:
 //
-//	go build -o /tmp/notify-demo ./examples/notify
-//	go run ./tools/bundle -id dev.example.notify -o /tmp/NotifyDemo.app /tmp/notify-demo
-//	/tmp/NotifyDemo.app/Contents/MacOS/notify-demo   # stdout stays in the terminal
+//	go build -o build/notify-demo ./examples/notify
+//	go run ./tools/bundle -id dev.example.notify -o ~/Applications/NotifyDemo.app build/notify-demo
+//	~/Applications/NotifyDemo.app/Contents/MacOS/notify-demo   # stdout stays in the terminal
 //
 // The bundle is an agent (LSUIElement): no Dock icon, as befits a tray
 // application. On macOS the bundle is signed ad hoc (codesign -s -) so the
-// signature covers Info.plist; elsewhere signing is skipped with a note.
+// signature covers Info.plist, and registered with LaunchServices
+// (lsregister -f) so system services such as notifications know it; elsewhere
+// both are skipped. Keep bundles out of /tmp: macOS may refuse to register
+// applications there.
 // This is a development aid, not a packaging tool: no icons, no entitlements,
 // no notarization.
 package main
@@ -36,6 +39,7 @@ func main() {
 	name := flag.String("name", "", "display name (default: the .app's base name)")
 	version := flag.String("version", "0.0.0", "CFBundleShortVersionString")
 	sign := flag.Bool("sign", runtime.GOOS == "darwin", "sign ad hoc with codesign")
+	register := flag.Bool("register", runtime.GOOS == "darwin", "register the bundle with LaunchServices (lsregister)")
 	flag.Usage = func() {
 		_, _ = fmt.Fprintln(flag.CommandLine.Output(), "usage: bundle -id ID -o Name.app [flags] EXECUTABLE")
 		flag.PrintDefaults()
@@ -45,13 +49,13 @@ func main() {
 		flag.Usage()
 		os.Exit(2)
 	}
-	if err := run(*id, *out, *name, *version, *sign, flag.Arg(0)); err != nil {
+	if err := run(*id, *out, *name, *version, *sign, *register, flag.Arg(0)); err != nil {
 		fmt.Fprintln(os.Stderr, "bundle:", err)
 		os.Exit(1)
 	}
 }
 
-func run(id, out, name, version string, sign bool, exe string) error {
+func run(id, out, name, version string, sign, register bool, exe string) error {
 	if !bundleIDRe.MatchString(id) {
 		return fmt.Errorf("bundle identifier %q: want reverse-DNS letters, digits and hyphens, like dev.example.tray", id)
 	}
@@ -94,16 +98,57 @@ func run(id, out, name, version string, sign bool, exe string) error {
 		return err
 	}
 
-	if !sign {
-		fmt.Fprintln(os.Stderr, "bundle: not signed; on macOS run: codesign --force -s -", out)
-		return nil
+	if temporary(out) {
+		fmt.Fprintln(os.Stderr, "bundle: warning:", out, "is in a temporary folder; macOS services (notifications) may refuse to register it - prefer ~/Applications")
 	}
-	cmd := exec.Command("codesign", "--force", "--sign", "-", out)
-	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
-	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("codesign: %w", err)
+	if sign {
+		if err := runTool("codesign", "--force", "--sign", "-", out); err != nil {
+			return err
+		}
+	} else {
+		fmt.Fprintln(os.Stderr, "bundle: not signed; on macOS run: codesign --force -s -", out)
+	}
+	if register {
+		abs, err := filepath.Abs(out)
+		if err != nil {
+			return err
+		}
+		// Services such as usernoted look applications up in LaunchServices;
+		// a bundle that was never opened through Finder or open(1) is unknown.
+		if err := runTool(lsregister, "-f", abs); err != nil {
+			return err
+		}
 	}
 	return nil
+}
+
+const lsregister = "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
+
+func runTool(name string, args ...string) error {
+	cmd := exec.Command(name, args...)
+	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("%s: %w", filepath.Base(name), err)
+	}
+	return nil
+}
+
+// temporary reports whether path lies in a temporary folder (/tmp, the
+// per-user $TMPDIR under /var/folders), symlinks resolved.
+func temporary(path string) bool {
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return false
+	}
+	if dir, err := filepath.EvalSymlinks(filepath.Dir(abs)); err == nil {
+		abs = filepath.Join(dir, filepath.Base(abs))
+	}
+	for _, prefix := range []string{"/tmp/", "/private/tmp/", "/var/folders/", "/private/var/folders/"} {
+		if strings.HasPrefix(abs, prefix) {
+			return true
+		}
+	}
+	return false
 }
 
 func copyFile(src, dst string, mode os.FileMode) error {

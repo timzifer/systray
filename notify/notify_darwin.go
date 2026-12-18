@@ -134,7 +134,7 @@ func (p *platformNotifier) authorize(ctx context.Context) error {
 	select {
 	case r := <-done:
 		if r.err != nil {
-			return r.err
+			return r.err // a *SystemError; "not allowed" matches ErrDenied
 		}
 		if !r.granted {
 			return ErrDenied
@@ -199,12 +199,16 @@ func (p *platformNotifier) close() {
 	}
 }
 
-// nsError turns an NSError into a Go error; nil stays nil.
+// nsError turns an NSError into a *SystemError; nil stays nil.
 func nsError(e objc.ID) error {
 	if e == 0 {
 		return nil
 	}
-	return errors.New("notify: " + objcbind.GoString(e.Send(u.SelLocalizedDescription)))
+	return &SystemError{
+		Domain:  objcbind.GoString(e.Send(u.SelDomain)),
+		Code:    objc.Send[int](e, u.SelCode),
+		Message: objcbind.GoString(e.Send(u.SelLocalizedDescription)),
+	}
 }
 
 // clicked queues OnClick for id. It moves to notify.go once a second

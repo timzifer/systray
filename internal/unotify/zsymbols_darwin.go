@@ -32,8 +32,10 @@ var (
 	SelAlloc                                            objc.SEL // alloc
 	SelArrayWithObjectsCount                            objc.SEL // arrayWithObjects:count:
 	SelBundleIdentifier                                 objc.SEL // bundleIdentifier
+	SelCode                                             objc.SEL // code
 	SelCurrentNotificationCenter                        objc.SEL // currentNotificationCenter
 	SelDefaultSound                                     objc.SEL // defaultSound
+	SelDomain                                           objc.SEL // domain
 	SelIdentifier                                       objc.SEL // identifier
 	SelInit                                             objc.SEL // init
 	SelIsEqualToString                                  objc.SEL // isEqualToString:
@@ -75,8 +77,10 @@ var symbols = objcbind.Table{
 		{Name: "alloc", Ptr: &SelAlloc},
 		{Name: "arrayWithObjects:count:", Ptr: &SelArrayWithObjectsCount},
 		{Name: "bundleIdentifier", Ptr: &SelBundleIdentifier},
+		{Name: "code", Ptr: &SelCode},
 		{Name: "currentNotificationCenter", Ptr: &SelCurrentNotificationCenter},
 		{Name: "defaultSound", Ptr: &SelDefaultSound},
+		{Name: "domain", Ptr: &SelDomain},
 		{Name: "identifier", Ptr: &SelIdentifier},
 		{Name: "init", Ptr: &SelInit},
 		{Name: "isEqualToString:", Ptr: &SelIsEqualToString},
@@ -106,6 +110,8 @@ var symbols = objcbind.Table{
 		{Class: &ClsNSString, Sel: &SelIsEqualToString, Static: false, Spell: "-[NSString isEqualToString:]"},
 		{Class: &ClsNSArray, Sel: &SelArrayWithObjectsCount, Static: true, Spell: "+[NSArray arrayWithObjects:count:]"},
 		{Class: &ClsNSError, Sel: &SelLocalizedDescription, Static: false, Spell: "-[NSError localizedDescription]"},
+		{Class: &ClsNSError, Sel: &SelDomain, Static: false, Spell: "-[NSError domain]"},
+		{Class: &ClsNSError, Sel: &SelCode, Static: false, Spell: "-[NSError code]"},
 		{Class: &ClsUNUserNotificationCenter, Sel: &SelCurrentNotificationCenter, Static: true, Spell: "+[UNUserNotificationCenter currentNotificationCenter]"},
 		{Class: &ClsUNUserNotificationCenter, Sel: &SelSetDelegate, Static: false, Spell: "-[UNUserNotificationCenter setDelegate:]"},
 		{Class: &ClsUNUserNotificationCenter, Sel: &SelRequestAuthorizationWithOptionsCompletionHandler, Static: false, Spell: "-[UNUserNotificationCenter requestAuthorizationWithOptions:completionHandler:]"},

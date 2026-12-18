@@ -14,7 +14,7 @@ func TestRunWritesBundle(t *testing.T) {
 		t.Fatal(err)
 	}
 	app := filepath.Join(dir, "Demo.app")
-	if err := run("dev.example.demo", app, "", "1.2.3", false, exe); err != nil {
+	if err := run("dev.example.demo", app, "", "1.2.3", false, false, exe); err != nil {
 		t.Fatal(err)
 	}
 	if fi, err := os.Stat(filepath.Join(app, "Contents", "MacOS", "demo")); err != nil || fi.Mode()&0o111 == 0 {
@@ -43,8 +43,22 @@ func TestRunRejectsBadInput(t *testing.T) {
 		{"dev.example.a b", filepath.Join(dir, "A.app")},
 		{"dev.example.a", filepath.Join(dir, "A")},
 	} {
-		if err := run(c.id, c.out, "", "0", false, "/bin/sh"); err == nil {
+		if err := run(c.id, c.out, "", "0", false, false, "/bin/sh"); err == nil {
 			t.Errorf("run(%q, %q) succeeded", c.id, c.out)
+		}
+	}
+}
+
+func TestTemporary(t *testing.T) {
+	for path, want := range map[string]bool{
+		"/tmp/A.app":                        true,
+		"/private/tmp/A.app":                true,
+		"/var/folders/xy/T/A.app":           true,
+		"/Users/someone/Applications/A.app": false,
+		"/Volumes/Development/build/A.app":  false,
+	} {
+		if got := temporary(path); got != want {
+			t.Errorf("temporary(%q) = %v, want %v", path, got, want)
 		}
 	}
 }

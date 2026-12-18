@@ -1,9 +1,12 @@
 // Command notify is a tray icon whose menu sends notifications. macOS only
 // shows notifications for an application bundle, so build and wrap it:
 //
-//	go build -o /tmp/notify-demo ./examples/notify
-//	go run ./tools/bundle -id dev.timzifer.systray.notify -o /tmp/NotifyDemo.app /tmp/notify-demo
-//	/tmp/NotifyDemo.app/Contents/MacOS/notify-demo
+//	go build -o build/notify-demo ./examples/notify
+//	go run ./tools/bundle -id dev.timzifer.systray.notify -o ~/Applications/NotifyDemo.app build/notify-demo
+//	~/Applications/NotifyDemo.app/Contents/MacOS/notify-demo
+//
+// Not /tmp: macOS may refuse to register a bundle there, and Authorize then
+// fails with "not allowed" without asking.
 //
 // The first start asks for permission; System Settings → Notifications →
 // NotifyDemo changes it later.
