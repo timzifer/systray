@@ -154,12 +154,17 @@ Secondary click with `OnClick` set: assign `statusItem.menu`, `performClick:`,
 unassign. Bounds: `button.window.frame`, flipped against the primary screen.
 Images: `NSImage initWithData:`, height 18pt (16pt in menus), `setTemplate:`.
 
-**Windows.** `Shell_NotifyIconW` with `NOTIFYICON_VERSION_4` (`NIN_SELECT`,
+**Windows** (done). `Shell_NotifyIconW` with `NOTIFYICON_VERSION_4` (`NIN_SELECT`,
 `NIN_KEYSELECT`, `WM_CONTEXTMENU` with coordinates in `wParam`),
 `Shell_NotifyIconGetRect` for bounds, `TaskbarCreated` re-registration, icons
-via `CreateIconFromResourceEx`/`CreateIconIndirect` from memory, a GUID per
-tray so Windows keeps the user's "always show" choice. Mouse wheel over the
-icon is not delivered by the shell; `OnScroll` stays nil there.
+from memory (`CreateIconIndirect` with a 32-bit DIB; `internal/pixels` fits the
+image to `SM_CXSMICON`), menus through `TrackPopupMenuEx(TPM_RETURNCMD)`. All
+trays share one UI thread with a hidden top-level window (message-only windows
+miss the `TaskbarCreated` broadcast). The Win32 procedures are one list in
+`internal/win32`, resolved and checked before the first call. Open: a GUID per
+tray so Windows keeps the user's "always show" choice (Windows binds it to the
+executable path). Mouse wheel over the icon is not delivered by the shell;
+`OnScroll` stays nil there.
 
 **Linux/BSD.** StatusNotifierItem + com.canonical.dbusmenu over godbus (the
 generated interfaces can be regenerated from the XML specs). `Activate(x,y)`,

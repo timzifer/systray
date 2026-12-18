@@ -60,7 +60,8 @@ const (
 )
 
 // Point is a screen position with a top-left origin on the primary screen.
-// Units are points on macOS.
+// Units are points on macOS; on Windows pixels as the process sees them, which
+// depends on its DPI awareness (physical pixels when per-monitor aware).
 type Point struct{ X, Y float64 }
 
 // Rect is a screen rectangle in the same space as Point.
@@ -129,7 +130,8 @@ func (t *Tray) SetIcon(icon Icon) error {
 	return t.update(func(c *Config) { c.Icon = icon }, (*platformTray).setIcon)
 }
 
-// SetTitle replaces the text shown next to the icon (macOS).
+// SetTitle replaces the text shown next to the icon (macOS; Windows shows
+// none).
 func (t *Tray) SetTitle(title string) error {
 	return t.update(func(c *Config) { c.Title = title }, (*platformTray).setTitle)
 }

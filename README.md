@@ -4,9 +4,10 @@ A small system tray package for Go that builds with `CGO_ENABLED=0`, lives
 next to other toolkits instead of owning the process, and hands out what the
 platforms know beyond a menu: where the icon is, where the click was.
 
-> **Status: concept and macOS spike.** macOS works through
-> [purego](https://github.com/ebitengine/purego); Windows and Linux return
-> `ErrUnsupported` for now. Nothing is stable. See [docs/concept.md](docs/concept.md).
+> **Status: early.** The tray works on macOS (through
+> [purego](https://github.com/ebitengine/purego)) and Windows (`x/sys/windows`);
+> notifications on macOS. Linux returns `ErrUnsupported` for now. Nothing is
+> stable. See [docs/concept.md](docs/concept.md).
 
 ```go
 func init() { runtime.LockOSThread() } // macOS: Run needs the main thread
@@ -61,6 +62,9 @@ macOS only delivers notifications to application bundles. For development,
 |---|---|
 | `systray.go`, `menu.go`, `icon.go`, `events.go` | public API, platform independent |
 | `tray_darwin.go`, `run_darwin.go` | macOS backend |
+| `tray_windows.go` | Windows backend (own UI thread, `Shell_NotifyIcon` version 4) |
+| `internal/win32` | Win32 procedures (checked at startup), structures, icon and bitmap creation |
+| `internal/pixels` | image scaling and BGRA conversion for native icons |
 | `internal/cocoa` | AppKit bindings: `symbols.txt` → `zsymbols_darwin.go`, main-thread dispatch |
 | `tools/objcgen` | generator for the `zsymbols_darwin.go` tables (`go generate ./...`) |
 | `notify` | notifications (macOS: UNUserNotificationCenter, needs an app bundle) |
