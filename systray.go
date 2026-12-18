@@ -60,7 +60,8 @@ const (
 )
 
 // Point is a screen position with a top-left origin on the primary screen.
-// Units are points on macOS.
+// Units are points on macOS; on Windows pixels as the process sees them, which
+// depends on its DPI awareness (physical pixels when per-monitor aware).
 type Point struct{ X, Y float64 }
 
 // Rect is a screen rectangle in the same space as Point.
@@ -107,8 +108,13 @@ func New(cfg Config) (*Tray, error) {
 // runs its own loop, use New alone.
 //
 // On macOS Run must be called from the main goroutine, locked to the main
-// thread (see ErrNotMainThread); it also hides the Dock icon. On the other
-// platforms it just calls fn.
+// thread (see ErrNotMainThread); it also hides the Dock icon. The loop is
+// github.com/timzifer/appkit's mainthread.Run, so other libraries in the
+// process share it instead of starting their own; if one of them already
+// drives the loop, Run fails with appkit's ErrLoopOwned, and New alone is
+// enough. When macOS asks the application to quit (logout, shutdown), ctx
+// ends and the process exits once fn has returned, without Run returning.
+// On the other platforms Run just calls fn.
 func Run(ctx context.Context, fn func(ctx context.Context) error) error {
 	return runLoop(ctx, fn)
 }
@@ -129,7 +135,8 @@ func (t *Tray) SetIcon(icon Icon) error {
 	return t.update(func(c *Config) { c.Icon = icon }, (*platformTray).setIcon)
 }
 
-// SetTitle replaces the text shown next to the icon (macOS).
+// SetTitle replaces the text shown next to the icon (macOS; Windows shows
+// none).
 func (t *Tray) SetTitle(title string) error {
 	return t.update(func(c *Config) { c.Title = title }, (*platformTray).setTitle)
 }

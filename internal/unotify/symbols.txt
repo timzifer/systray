@@ -8,8 +8,6 @@ NSObject +alloc
 NSObject -init
 NSObject -release
 
-NSBundle +mainBundle
-NSBundle -bundleIdentifier
 
 NSString +stringWithUTF8String:
 NSString -isEqualToString:

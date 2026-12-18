@@ -1,10 +1,8 @@
-//go:build !darwin
+//go:build !darwin && !windows
 
 package systray
 
-import "context"
-
-// platformTray is a placeholder until the Windows and Linux backends land.
+// platformTray is a placeholder until the Linux backend lands.
 type platformTray struct{}
 
 func newPlatformTray(*Tray) (*platformTray, error) { return nil, ErrUnsupported }
@@ -16,5 +14,3 @@ func (*platformTray) setMenu(Config)        {}
 func (*platformTray) setVisible(bool)       {}
 func (*platformTray) bounds() (Rect, error) { return Rect{}, ErrUnsupported }
 func (*platformTray) close()                {}
-
-func runLoop(ctx context.Context, fn func(context.Context) error) error { return fn(ctx) }
