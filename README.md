@@ -6,8 +6,9 @@ platforms know beyond a menu: where the icon is, where the click was.
 
 > **Status: early.** The tray works on macOS (through
 > [purego](https://github.com/ebitengine/purego) and
-> [appkit](https://github.com/timzifer/appkit)) and Windows (`x/sys/windows`);
-> notifications on macOS. Linux returns `ErrUnsupported` for now. Nothing is
+> [appkit](https://github.com/timzifer/appkit)), Windows (`x/sys/windows`) and
+> Linux and the BSDs (StatusNotifierItem over D-Bus with
+> [godbus](https://github.com/godbus/dbus)); notifications on macOS. Nothing is
 > stable. See [docs/concept.md](docs/concept.md).
 
 ```go
@@ -68,7 +69,10 @@ macOS only delivers notifications to application bundles. For development,
 | `tray_darwin.go`, `run_darwin.go` | macOS backend |
 | `tray_windows.go` | Windows backend (own UI thread, `Shell_NotifyIcon` version 4) |
 | `internal/win32` | Win32 procedures (checked at startup), structures, icon and bitmap creation |
-| `internal/pixels` | image scaling and BGRA conversion for native icons |
+| `internal/pixels` | image scaling and BGRA/ARGB conversion for native icons |
+| `tray_sni.go` | Linux/BSD backend (StatusNotifierItem) |
+| `internal/dbusmenu` | com.canonical.dbusmenu server for the SNI menu |
+| `internal/dbustest` | minimal in-process D-Bus bus for the SNI tests |
 | `internal/cocoa` | status item bindings: `symbols.txt` → `zsymbols_darwin.go` (appkit's `cmd/objcgen`, `go generate ./...`) |
 | `notify` | notifications (macOS: UNUserNotificationCenter, needs an app bundle) |
 | `internal/unotify` | UserNotifications bindings, same scheme as `internal/cocoa` |

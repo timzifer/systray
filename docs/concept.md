@@ -176,11 +176,25 @@ tray so Windows keeps the user's "always show" choice (Windows binds it to the
 executable path). Mouse wheel over the icon is not delivered by the shell;
 `OnScroll` stays nil there.
 
-**Linux/BSD.** StatusNotifierItem + com.canonical.dbusmenu over godbus (the
-generated interfaces can be regenerated from the XML specs). `Activate(x,y)`,
-`SecondaryActivate`, `Scroll(delta, orientation)`, `Status=NeedsAttention` with
-`AttentionIconPixmap`, `IconPixmap` in ARGB32 network order at several sizes.
-GNOME shows SNI only with the AppIndicator extension — documented, not fixed.
+**Linux/BSD** (done; not DragonFly, which godbus does not build for).
+StatusNotifierItem plus com.canonical.dbusmenu over godbus, each tray on a
+private session bus connection of its own (closing it removes the item; no
+shared object paths). The item registers with `org.kde.StatusNotifierWatcher`
+and again whenever the watcher's name gets a new owner (panel restart, panel
+started after the application); without a watcher `New` still succeeds.
+Clicks: `Activate(x, y)` is the primary click; without `OnClick` the item says
+`ItemIsMenu` and the host opens the menu itself. The host shows the dbusmenu on
+the secondary click; with `OnSecondaryClick` the item has no menu
+(`/NO_DBUSMENU`), so the host calls `ContextMenu(x, y)` instead, which matches
+"the handler replaces the menu" elsewhere. `SecondaryActivate` (middle click)
+and `Scroll` have no event yet. Coordinates are what the host sends (often 0, 0
+on Wayland); there are no icon bounds, `Bounds` returns an error. Icons:
+`IconPixmap` in ARGB32 network order at 16–64 px. Menu: `internal/dbusmenu`
+(ids are new for every layout, `LayoutUpdated` on change, `AboutToShow` and the
+`opened` event merged into one `OnMenuOpen`). Tests run against
+`internal/dbustest`, a minimal in-process bus, with a fake watcher as host.
+Open: template icons are drawn as they are (black on a dark panel); GNOME
+shows SNI only with the AppIndicator extension, which is documented, not fixed.
 
 ## Extras, in order
 
