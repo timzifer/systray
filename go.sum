@@ -1,4 +1,6 @@
 github.com/ebitengine/purego v0.11.3 h1:OB+JLpdm7ioymhyA+6s5kbb/uOuYycAgL8NNTFc5MLg=
 github.com/ebitengine/purego v0.11.3/go.mod h1:DCHPP08djqhNSoTfImcnHYQRZmd0qhakvrozqaEYhGQ=
+github.com/timzifer/appkit v0.0.0-20261218200047-a00701891d9e h1:Mn1x2HslXFC/rq7rASRun1vMYZo1m3NO6pS4fksIMZc=
+github.com/timzifer/appkit v0.0.0-20261218200047-a00701891d9e/go.mod h1:6hfdR0MWiUVXrSa7euVckrivgMgjGBDer1VNiwXzn8M=
 golang.org/x/sys v0.51.0 h1:GiQbI5SIsPK6ijvHbEJTccHfVpu1NeUOzk2I0ojkU/s=
 golang.org/x/sys v0.51.0/go.mod h1:hNLxWAXmnKAxqDtdwIYC4bM9oQPEecfsnNMuSxOs3og=

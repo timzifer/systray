@@ -5,12 +5,15 @@ package notify
 import (
 	"context"
 	"errors"
+	"fmt"
 	"sync"
 	"unsafe"
 
 	"github.com/ebitengine/purego/objc"
 
-	"github.com/timzifer/systray/internal/objcbind"
+	"github.com/timzifer/appkit/bundle"
+	akobjc "github.com/timzifer/appkit/objc"
+
 	u "github.com/timzifer/systray/internal/unotify"
 )
 
@@ -44,42 +47,43 @@ type platformNotifier struct {
 }
 
 func registerDelegate() error {
-	const name = "TSYNotifyDelegate"
-	if objc.GetClass(name) != 0 {
-		return errors.New("notify: Objective-C class " + name + " already registered")
-	}
-	var protocols []*objc.Protocol
-	if p := objc.GetProtocol("UNUserNotificationCenterDelegate"); p != nil {
-		protocols = append(protocols, p)
-	}
 	var err error
-	delegateClass, err = objc.RegisterClass(name, u.ClsNSObject, protocols, nil, []objc.MethodDef{
-		{
-			// Show banners while the application is frontmost too; a tray
-			// application often is, and would otherwise see nothing.
-			Cmd: objc.RegisterName("userNotificationCenter:willPresentNotification:withCompletionHandler:"),
-			Fn: func(_ objc.ID, _ objc.SEL, _, _ objc.ID, handler unsafe.Pointer) {
-				objcbind.CallBlock(handler, unPresentationOptionBanner|unPresentationOptionList|unPresentationOptionSound)
+	delegateClass, err = akobjc.RegisterClass(akobjc.ClassDef{
+		Name:      "TSYNotifyDelegate",
+		Super:     u.ClsNSObject,
+		Protocols: []string{"UNUserNotificationCenterDelegate"},
+		Methods: []objc.MethodDef{
+			{
+				// Show banners while the application is frontmost too; a tray
+				// application often is, and would otherwise see nothing.
+				Cmd: objc.RegisterName("userNotificationCenter:willPresentNotification:withCompletionHandler:"),
+				Fn: func(_ objc.ID, _ objc.SEL, _, _ objc.ID, handler unsafe.Pointer) {
+					akobjc.CallBlock(handler, unPresentationOptionBanner|unPresentationOptionList|unPresentationOptionSound)
+				},
 			},
-		},
-		{
-			Cmd: objc.RegisterName("userNotificationCenter:didReceiveNotificationResponse:withCompletionHandler:"),
-			Fn: func(_ objc.ID, _ objc.SEL, _, response objc.ID, handler unsafe.Pointer) {
-				defer objcbind.CallBlock(handler)
-				action := response.Send(u.SelActionIdentifier)
-				if !objc.Send[bool](action, u.SelIsEqualToString, objcbind.NSString(unDefaultActionIdentifier)) {
-					return
-				}
-				id := objcbind.GoString(response.Send(u.SelNotification).Send(u.SelRequest).Send(u.SelIdentifier))
-				activeMu.Lock()
-				p := active
-				activeMu.Unlock()
-				if p != nil {
-					p.n.clicked(id)
-				}
+			{
+				Cmd: objc.RegisterName("userNotificationCenter:didReceiveNotificationResponse:withCompletionHandler:"),
+				Fn: func(_ objc.ID, _ objc.SEL, _, response objc.ID, handler unsafe.Pointer) {
+					defer akobjc.CallBlock(handler)
+					action := response.Send(u.SelActionIdentifier)
+					if !objc.Send[bool](action, u.SelIsEqualToString, akobjc.NSString(unDefaultActionIdentifier)) {
+						return
+					}
+					id := akobjc.GoString(response.Send(u.SelNotification).Send(u.SelRequest).Send(u.SelIdentifier))
+					activeMu.Lock()
+					p := active
+					activeMu.Unlock()
+					if p != nil {
+						p.n.clicked(id)
+					}
+				},
 			},
 		},
 	})
+	if errors.Is(err, akobjc.ErrClassExists) {
+		// Another copy of this package in the same binary registered it.
+		return fmt.Errorf("notify: %w", err)
+	}
 	return err
 }
 
@@ -87,12 +91,7 @@ func newPlatformNotifier(n *Notifier) (*platformNotifier, error) {
 	if err := u.Bind(); err != nil {
 		return nil, err
 	}
-	var bundled bool
-	objcbind.WithPool(func() {
-		bundle := objc.ID(u.ClsNSBundle).Send(u.SelMainBundle)
-		bundled = bundle != 0 && bundle.Send(u.SelBundleIdentifier) != 0
-	})
-	if !bundled {
+	if bundle.Identifier() == "" {
 		// Without a bundle identifier currentNotificationCenter raises an
 		// Objective-C exception and the process dies; stop here instead.
 		return nil, ErrNoBundle
@@ -108,7 +107,7 @@ func newPlatformNotifier(n *Notifier) (*platformNotifier, error) {
 		return nil, ErrInUse
 	}
 	p := &platformNotifier{n: n}
-	objcbind.WithPool(func() {
+	akobjc.WithPool(func() {
 		p.center = objc.ID(u.ClsUNUserNotificationCenter).Send(u.SelCurrentNotificationCenter)
 		p.delegate = objc.ID(delegateClass).Send(u.SelAlloc).Send(u.SelInit)
 		p.center.Send(u.SelSetDelegate, p.delegate)
@@ -126,7 +125,7 @@ func (p *platformNotifier) authorize(ctx context.Context) error {
 	block := objc.NewBlock(func(_ objc.Block, granted bool, nsErr objc.ID) {
 		done <- result{granted, nsError(nsErr)}
 	})
-	objcbind.WithPool(func() {
+	akobjc.WithPool(func() {
 		p.center.Send(u.SelRequestAuthorizationWithOptionsCompletionHandler,
 			uint(unAuthorizationOptionAlert|unAuthorizationOptionSound|unAuthorizationOptionBadge), block)
 	})
@@ -150,18 +149,18 @@ func (p *platformNotifier) send(ctx context.Context, note Notification) error {
 	block := objc.NewBlock(func(_ objc.Block, nsErr objc.ID) {
 		done <- nsError(nsErr)
 	})
-	objcbind.WithPool(func() {
+	akobjc.WithPool(func() {
 		content := objc.ID(u.ClsUNMutableNotificationContent).Send(u.SelAlloc).Send(u.SelInit)
-		content.Send(u.SelSetTitle, objcbind.NSString(note.Title))
+		content.Send(u.SelSetTitle, akobjc.NSString(note.Title))
 		if note.Subtitle != "" {
-			content.Send(u.SelSetSubtitle, objcbind.NSString(note.Subtitle))
+			content.Send(u.SelSetSubtitle, akobjc.NSString(note.Subtitle))
 		}
-		content.Send(u.SelSetBody, objcbind.NSString(note.Body))
+		content.Send(u.SelSetBody, akobjc.NSString(note.Body))
 		if !note.Silent {
 			content.Send(u.SelSetSound, objc.ID(u.ClsUNNotificationSound).Send(u.SelDefaultSound))
 		}
 		req := objc.ID(u.ClsUNNotificationRequest).Send(u.SelRequestWithIdentifierContentTrigger,
-			objcbind.NSString(note.ID), content, objc.ID(0))
+			akobjc.NSString(note.ID), content, objc.ID(0))
 		content.Send(u.SelRelease)
 		p.center.Send(u.SelAddNotificationRequestWithCompletionHandler, req, block)
 	})
@@ -175,10 +174,10 @@ func (p *platformNotifier) send(ctx context.Context, note Notification) error {
 }
 
 func (p *platformNotifier) remove(ids []string) {
-	objcbind.WithPool(func() {
+	akobjc.WithPool(func() {
 		objs := make([]objc.ID, len(ids))
 		for i, id := range ids {
-			objs[i] = objcbind.NSString(id)
+			objs[i] = akobjc.NSString(id)
 		}
 		arr := objc.ID(u.ClsNSArray).Send(u.SelArrayWithObjectsCount, unsafe.Pointer(&objs[0]), uint(len(objs)))
 		p.center.Send(u.SelRemoveDeliveredNotificationsWithIdentifiers, arr)
@@ -189,7 +188,7 @@ func (p *platformNotifier) remove(ids []string) {
 func (p *platformNotifier) close() {
 	activeMu.Lock()
 	defer activeMu.Unlock()
-	objcbind.WithPool(func() {
+	akobjc.WithPool(func() {
 		p.center.Send(u.SelSetDelegate, objc.ID(0))
 		p.delegate.Send(u.SelRelease)
 	})
@@ -205,9 +204,9 @@ func nsError(e objc.ID) error {
 		return nil
 	}
 	return &SystemError{
-		Domain:  objcbind.GoString(e.Send(u.SelDomain)),
+		Domain:  akobjc.GoString(e.Send(u.SelDomain)),
 		Code:    objc.Send[int](e, u.SelCode),
-		Message: objcbind.GoString(e.Send(u.SelLocalizedDescription)),
+		Message: akobjc.GoString(e.Send(u.SelLocalizedDescription)),
 	}
 }
 

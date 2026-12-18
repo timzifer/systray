@@ -5,7 +5,8 @@ next to other toolkits instead of owning the process, and hands out what the
 platforms know beyond a menu: where the icon is, where the click was.
 
 > **Status: early.** The tray works on macOS (through
-> [purego](https://github.com/ebitengine/purego)) and Windows (`x/sys/windows`);
+> [purego](https://github.com/ebitengine/purego) and
+> [appkit](https://github.com/timzifer/appkit)) and Windows (`x/sys/windows`);
 > notifications on macOS. Linux returns `ErrUnsupported` for now. Nothing is
 > stable. See [docs/concept.md](docs/concept.md).
 
@@ -40,7 +41,10 @@ func main() {
 ```
 
 Programs that already run a UI loop (Fyne, a gomium host, any Cocoa
-application) skip `Run` and call `systray.New` directly.
+application) skip `Run` and call `systray.New` directly. On macOS the loop
+belongs to [appkit](https://github.com/timzifer/appkit), which creates `NSApp`
+and decides who drives the main thread, so systray, gomium and other libraries
+in one process share a single loop instead of competing for it.
 
 Try it: `CGO_ENABLED=0 go run ./examples/minimal`.
 
@@ -65,11 +69,9 @@ macOS only delivers notifications to application bundles. For development,
 | `tray_windows.go` | Windows backend (own UI thread, `Shell_NotifyIcon` version 4) |
 | `internal/win32` | Win32 procedures (checked at startup), structures, icon and bitmap creation |
 | `internal/pixels` | image scaling and BGRA conversion for native icons |
-| `internal/cocoa` | AppKit bindings: `symbols.txt` → `zsymbols_darwin.go`, main-thread dispatch |
-| `tools/objcgen` | generator for the `zsymbols_darwin.go` tables (`go generate ./...`) |
+| `internal/cocoa` | status item bindings: `symbols.txt` → `zsymbols_darwin.go` (appkit's `cmd/objcgen`, `go generate ./...`) |
 | `notify` | notifications (macOS: UNUserNotificationCenter, needs an app bundle) |
 | `internal/unotify` | UserNotifications bindings, same scheme as `internal/cocoa` |
-| `internal/objcbind` | shared table resolution, strings, blocks, autorelease pools |
 | `tools/bundle` | wraps a binary into a minimal `.app` for development |
 | `examples/minimal` | tray-only example |
 | `examples/notify` | tray whose menu sends notifications |

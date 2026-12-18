@@ -3,11 +3,18 @@
 package systray
 
 import (
+	"errors"
 	"fmt"
 	"sync"
 	"time"
 
 	"github.com/ebitengine/purego/objc"
+
+	"github.com/timzifer/appkit/image"
+	"github.com/timzifer/appkit/mainthread"
+	"github.com/timzifer/appkit/menu"
+	akobjc "github.com/timzifer/appkit/objc"
+	"github.com/timzifer/appkit/screen"
 
 	"github.com/timzifer/systray/internal/cocoa"
 )
@@ -18,33 +25,25 @@ const (
 
 	nsEventTypeLeftMouseUp     = 2
 	nsEventTypeRightMouseUp    = 4
-	nsEventTypeAppDefined      = 15
 	nsEventMaskLeftMouseUp     = 1 << nsEventTypeLeftMouseUp
 	nsEventMaskRightMouseUp    = 1 << nsEventTypeRightMouseUp
 	nsEventModifierFlagControl = 1 << 18
 
-	nsNoImage    = 0
-	nsImageOnly  = 1
-	nsImageLeft  = 2
-	nsControlOn  = 1
-	nsControlOff = 0
+	nsNoImage   = 0
+	nsImageOnly = 1
+	nsImageLeft = 2
 
 	statusIconHeight = 18.0 // points; the menu bar is 22-24pt tall
-	menuIconHeight   = 16.0
 
 	// newTimeout bounds how long New waits for the main run loop.
 	newTimeout = 5 * time.Second
 )
 
-// Selectors of the target class; they are ours, so they are not in
-// internal/cocoa/symbols.txt.
 var (
 	targetOnce  sync.Once
 	targetErr   error
 	targetClass objc.Class
-	selButton   objc.SEL // buttonClicked:
-	selItem     objc.SEL // itemClicked:
-	selMenuOpen objc.SEL // menuWillOpen:
+	selButton   objc.SEL // buttonClicked:, ours, so not in symbols.txt
 
 	// targets maps a target instance to its tray. Main thread only.
 	targets = map[objc.ID]*platformTray{}
@@ -52,18 +51,15 @@ var (
 
 // platformTray holds the AppKit side of a Tray. Every field is read and
 // written on the main thread only, which is why the click handlers never
-// need the Tray's mutex: a goroutine holding it may be waiting in cocoa.Do
-// for the very thread a handler runs on.
+// need the Tray's mutex: a goroutine holding it may be waiting in
+// mainthread.Do for the very thread a handler runs on.
 type platformTray struct {
 	t *Tray
 
-	item   objc.ID // NSStatusItem, retained
-	button objc.ID // NSStatusBarButton, owned by item
-	target objc.ID // TSYTrayTarget, retained
-	menu   objc.ID // root NSMenu, retained; 0 without items
-
-	handlers map[int]func()
-	nextTag  int
+	item   objc.ID    // NSStatusItem, retained
+	button objc.ID    // NSStatusBarButton, owned by item
+	target objc.ID    // TSYTrayTarget, retained
+	menu   *menu.Menu // nil without items
 
 	onClick, onSecondary func(ClickEvent)
 	onMenuOpen           func()
@@ -72,37 +68,23 @@ type platformTray struct {
 
 func registerTarget() error {
 	selButton = objc.RegisterName("buttonClicked:")
-	selItem = objc.RegisterName("itemClicked:")
-	selMenuOpen = objc.RegisterName("menuWillOpen:")
-
-	const name = "TSYTrayTarget"
-	if c := objc.GetClass(name); c != 0 {
+	var err error
+	targetClass, err = akobjc.RegisterClass(akobjc.ClassDef{
+		Name:  "TSYTrayTarget",
+		Super: cocoa.ClsNSObject,
+		Methods: []objc.MethodDef{
+			{Cmd: selButton, Fn: func(self objc.ID, _ objc.SEL, _ objc.ID) {
+				if p := targets[self]; p != nil {
+					p.buttonClicked()
+				}
+			}},
+		},
+	})
+	if errors.Is(err, akobjc.ErrClassExists) {
 		// Another copy of this package in the same binary registered it with
 		// its own Go functions; ours would never be called.
-		return fmt.Errorf("systray: Objective-C class %s already registered", name)
+		return fmt.Errorf("systray: %w", err)
 	}
-	var protocols []*objc.Protocol
-	if p := objc.GetProtocol("NSMenuDelegate"); p != nil {
-		protocols = append(protocols, p)
-	}
-	var err error
-	targetClass, err = objc.RegisterClass(name, cocoa.ClsNSObject, protocols, nil, []objc.MethodDef{
-		{Cmd: selButton, Fn: func(self objc.ID, _ objc.SEL, _ objc.ID) {
-			if p := targets[self]; p != nil {
-				p.buttonClicked()
-			}
-		}},
-		{Cmd: selItem, Fn: func(self objc.ID, _ objc.SEL, sender objc.ID) {
-			if p := targets[self]; p != nil {
-				p.itemClicked(objc.Send[int](sender, cocoa.SelTag))
-			}
-		}},
-		{Cmd: selMenuOpen, Fn: func(self objc.ID, _ objc.SEL, _ objc.ID) {
-			if p := targets[self]; p != nil && p.onMenuOpen != nil {
-				p.t.emit(p.onMenuOpen)
-			}
-		}},
-	})
 	return err
 }
 
@@ -117,12 +99,12 @@ func newPlatformTray(t *Tray) (*platformTray, error) {
 	cfg := t.cfg // not shared yet
 	p := &platformTray{
 		t:           t,
-		handlers:    map[int]func(){},
 		onClick:     cfg.OnClick,
 		onSecondary: cfg.OnSecondaryClick,
 		onMenuOpen:  cfg.OnMenuOpen,
 	}
-	err := cocoa.DoTimeout(func() {
+	var menuErr error
+	err := mainthread.DoTimeout(func() {
 		bar := objc.ID(cocoa.ClsNSStatusBar).Send(cocoa.SelSystemStatusBar)
 		p.item = bar.Send(cocoa.SelStatusItemWithLength, nsVariableStatusItemLength).Send(cocoa.SelRetain)
 		p.button = p.item.Send(cocoa.SelButton)
@@ -136,30 +118,52 @@ func newPlatformTray(t *Tray) (*platformTray, error) {
 		p.applyIcon(cfg.Icon)
 		p.applyTitle(cfg.Title)
 		p.applyTooltip(cfg.Tooltip)
-		p.applyMenu(cfg.Menu)
+		if menuErr = p.applyMenu(cfg.Menu); menuErr == nil && p.menu == nil {
+			// Build an empty menu once so that a failure to register its
+			// class shows up here and not in SetMenu, which cannot fail.
+			var m *menu.Menu
+			m, menuErr = menu.New(nil, menu.Options{Dispatch: p.t.emit})
+			m.Release()
+		}
 	}, newTimeout)
-	if err == cocoa.ErrTimeout {
+	if errors.Is(err, mainthread.ErrTimeout) {
 		return nil, ErrNoMainLoop
 	}
-	return p, err
+	if err != nil {
+		return nil, err
+	}
+	if menuErr != nil {
+		p.close()
+		return nil, menuErr
+	}
+	return p, nil
 }
 
-func (p *platformTray) setIcon(c Config)    { cocoa.Do(func() { p.applyIcon(c.Icon) }) }
-func (p *platformTray) setTitle(c Config)   { cocoa.Do(func() { p.applyTitle(c.Title) }) }
-func (p *platformTray) setTooltip(c Config) { cocoa.Do(func() { p.applyTooltip(c.Tooltip) }) }
-func (p *platformTray) setMenu(c Config)    { cocoa.Do(func() { p.applyMenu(c.Menu) }) }
+func (p *platformTray) setIcon(c Config)    { mainthread.Do(func() { p.applyIcon(c.Icon) }) }
+func (p *platformTray) setTitle(c Config)   { mainthread.Do(func() { p.applyTitle(c.Title) }) }
+func (p *platformTray) setTooltip(c Config) { mainthread.Do(func() { p.applyTooltip(c.Tooltip) }) }
+
+func (p *platformTray) setMenu(c Config) {
+	mainthread.Do(func() {
+		if err := p.applyMenu(c.Menu); err != nil {
+			// menu.New only fails when its class cannot be registered,
+			// and newPlatformTray has built a menu successfully before.
+			panic(err)
+		}
+	})
+}
 
 func (p *platformTray) setVisible(v bool) {
-	cocoa.Do(func() { p.item.Send(cocoa.SelSetVisible, v) })
+	mainthread.Do(func() { p.item.Send(cocoa.SelSetVisible, v) })
 }
 
 func (p *platformTray) bounds() (r Rect, err error) {
-	cocoa.Do(func() { r = p.iconBounds() })
+	mainthread.Do(func() { r = p.iconBounds() })
 	return r, nil
 }
 
 func (p *platformTray) close() {
-	cocoa.Do(func() {
+	mainthread.Do(func() {
 		// Detach everything while the item is alive: removeStatusItem: and
 		// release may deallocate it (and its button) right away.
 		p.button.Send(cocoa.SelSetTarget, objc.ID(0))
@@ -169,14 +173,13 @@ func (p *platformTray) close() {
 		delete(targets, p.target)
 		p.target.Send(cocoa.SelRelease)
 		p.item, p.button, p.target = 0, 0, 0
-		p.handlers = nil
 	})
 }
 
 // Everything below runs on the main thread.
 
 func (p *platformTray) applyIcon(icon Icon) {
-	img := newImage(icon, statusIconHeight)
+	img := nsImage(icon).NSImage(statusIconHeight)
 	p.button.Send(cocoa.SelSetImage, img)
 	if img != 0 {
 		img.Send(cocoa.SelRelease)
@@ -186,7 +189,7 @@ func (p *platformTray) applyIcon(icon Icon) {
 }
 
 func (p *platformTray) applyTitle(title string) {
-	p.button.Send(cocoa.SelSetTitle, cocoa.String(title))
+	p.button.Send(cocoa.SelSetTitle, akobjc.NSString(title))
 	p.hasTitle = title != ""
 	p.updateImagePosition()
 }
@@ -194,7 +197,7 @@ func (p *platformTray) applyTitle(title string) {
 func (p *platformTray) applyTooltip(tip string) {
 	var s objc.ID
 	if tip != "" {
-		s = cocoa.String(tip)
+		s = akobjc.NSString(tip)
 	}
 	p.button.Send(cocoa.SelSetToolTip, s)
 }
@@ -210,90 +213,55 @@ func (p *platformTray) updateImagePosition() {
 	p.button.Send(cocoa.SelSetImagePosition, uint(pos))
 }
 
-func (p *platformTray) applyMenu(items []MenuItem) {
-	old := p.menu
-	p.handlers = map[int]func(){}
-	p.nextTag = 0
-	p.menu = 0
+func (p *platformTray) applyMenu(items []MenuItem) error {
+	var m *menu.Menu
 	if len(items) > 0 {
-		p.menu = p.buildMenu(items)
-		p.menu.Send(cocoa.SelSetDelegate, p.target)
+		var err error
+		m, err = menu.New(menuItems(items), menu.Options{
+			// The tray's queue keeps menu clicks in order with icon clicks.
+			Dispatch:   p.t.emit,
+			OnWillOpen: p.onMenuOpen,
+		})
+		if err != nil {
+			return err
+		}
 	}
+	old := p.menu
+	p.menu = m
 	// Without a click handler the status item opens the menu by itself;
 	// with one, the menu is attached only while it is shown (popUpMenu).
 	if p.onClick == nil {
-		p.item.Send(cocoa.SelSetMenu, p.menu)
+		p.item.Send(cocoa.SelSetMenu, p.menuID())
 	}
-	if old != 0 {
-		old.Send(cocoa.SelSetDelegate, objc.ID(0))
-		old.Send(cocoa.SelRelease)
-	}
+	old.Release()
+	return nil
 }
 
 func (p *platformTray) releaseMenu() {
-	if p.menu != 0 {
+	if p.menu != nil {
 		p.item.Send(cocoa.SelSetMenu, objc.ID(0))
-		p.menu.Send(cocoa.SelSetDelegate, objc.ID(0))
-		p.menu.Send(cocoa.SelRelease)
-		p.menu = 0
+		p.menu.Release()
+		p.menu = nil
 	}
 }
 
-// buildMenu returns a retained NSMenu for items.
-func (p *platformTray) buildMenu(items []MenuItem) objc.ID {
-	menu := objc.ID(cocoa.ClsNSMenu).Send(cocoa.SelAlloc).Send(cocoa.SelInitWithTitle, cocoa.String(""))
-	menu.Send(cocoa.SelSetAutoenablesItems, false)
-	for _, it := range items {
-		if it.IsSeparator() {
-			menu.Send(cocoa.SelAddItem, objc.ID(cocoa.ClsNSMenuItem).Send(cocoa.SelSeparatorItem))
-			continue
-		}
-		action := selItem
-		if len(it.Submenu) > 0 {
-			action = 0
-		}
-		mi := objc.ID(cocoa.ClsNSMenuItem).Send(cocoa.SelAlloc).Send(cocoa.SelInitWithTitleActionKeyEquivalent,
-			cocoa.String(it.Label), action, cocoa.String(""))
-		if action != 0 {
-			p.nextTag++
-			p.handlers[p.nextTag] = it.OnClick
-			mi.Send(cocoa.SelSetTarget, p.target)
-			mi.Send(cocoa.SelSetTag, p.nextTag)
-		}
-		mi.Send(cocoa.SelSetEnabled, !it.Disabled)
-		state := nsControlOff
-		if it.Checked {
-			state = nsControlOn
-		}
-		mi.Send(cocoa.SelSetState, state)
-		if it.Tooltip != "" {
-			mi.Send(cocoa.SelSetToolTip, cocoa.String(it.Tooltip))
-		}
-		if img := newImage(it.Icon, menuIconHeight); img != 0 {
-			mi.Send(cocoa.SelSetImage, img)
-			img.Send(cocoa.SelRelease)
-		}
-		if len(it.Submenu) > 0 {
-			sub := p.buildMenu(it.Submenu)
-			mi.Send(cocoa.SelSetSubmenu, sub)
-			sub.Send(cocoa.SelRelease)
-		}
-		menu.Send(cocoa.SelAddItem, mi)
-		mi.Send(cocoa.SelRelease)
+func (p *platformTray) menuID() objc.ID {
+	if p.menu == nil {
+		return 0
 	}
-	return menu
+	return p.menu.ID()
 }
 
 func (p *platformTray) buttonClicked() {
-	app := objc.ID(cocoa.ClsNSApplication).Send(cocoa.SelSharedApplication)
-	ev := app.Send(cocoa.SelCurrentEvent)
 	secondary := false
-	if ev != 0 {
-		typ := objc.Send[uint](ev, cocoa.SelType)
-		mods := objc.Send[uint](ev, cocoa.SelModifierFlags)
-		secondary = typ == nsEventTypeRightMouseUp || mods&nsEventModifierFlagControl != 0
+	if app := cocoa.NSApp(); app != 0 {
+		if ev := app.Send(cocoa.SelCurrentEvent); ev != 0 {
+			typ := objc.Send[uint](ev, cocoa.SelType)
+			mods := objc.Send[uint](ev, cocoa.SelModifierFlags)
+			secondary = typ == nsEventTypeRightMouseUp || mods&nsEventModifierFlagControl != 0
+		}
 	}
-	click := ClickEvent{Button: ButtonPrimary, Position: p.mouseLocation(), Bounds: p.iconBounds()}
+	click := ClickEvent{Button: ButtonPrimary, Position: Point(screen.MouseLocation()), Bounds: p.iconBounds()}
 	handler := p.onClick
 	if secondary {
 		click.Button = ButtonSecondary
@@ -310,18 +278,12 @@ func (p *platformTray) buttonClicked() {
 // detached from the status item. performClick: tracks the menu and returns
 // once it is closed.
 func (p *platformTray) popUpMenu() {
-	if p.menu == 0 || p.onClick == nil {
+	if p.menu == nil || p.onClick == nil {
 		return
 	}
-	p.item.Send(cocoa.SelSetMenu, p.menu)
+	p.item.Send(cocoa.SelSetMenu, p.menu.ID())
 	p.button.Send(cocoa.SelPerformClick, objc.ID(0))
 	p.item.Send(cocoa.SelSetMenu, objc.ID(0))
-}
-
-func (p *platformTray) itemClicked(tag int) {
-	if h := p.handlers[tag]; h != nil {
-		p.t.emit(h)
-	}
 }
 
 func (p *platformTray) iconBounds() Rect {
@@ -330,35 +292,35 @@ func (p *platformTray) iconBounds() Rect {
 		return Rect{}
 	}
 	f := objc.Send[cocoa.Rect](win, cocoa.SelFrame)
-	h := cocoa.PrimaryScreenHeight()
-	return Rect{
-		X:      f.Origin.X,
-		Y:      h - (f.Origin.Y + f.Size.Height),
-		Width:  f.Size.Width,
-		Height: f.Size.Height,
-	}
+	return Rect(screen.FromAppKit(f.Origin.X, f.Origin.Y, f.Size.Width, f.Size.Height))
 }
 
-func (p *platformTray) mouseLocation() Point {
-	pt := objc.Send[cocoa.Point](objc.ID(cocoa.ClsNSEvent), cocoa.SelMouseLocation)
-	return Point{X: pt.X, Y: cocoa.PrimaryScreenHeight() - pt.Y}
-}
-
-// newImage returns a retained NSImage scaled to height points, or 0.
-func newImage(icon Icon, height float64) objc.ID {
-	if icon.IsZero() {
-		return 0
+// nsImage converts an Icon; the zero Icon gives the zero image.
+func nsImage(icon Icon) image.Image {
+	img := image.PNG(icon.png)
+	if icon.template {
+		img = img.Template()
 	}
-	img := objc.ID(cocoa.ClsNSImage).Send(cocoa.SelAlloc).Send(cocoa.SelInitWithData, cocoa.Data(icon.png))
-	if img == 0 {
-		return 0
-	}
-	sz := objc.Send[cocoa.Size](img, cocoa.SelSize)
-	w := height
-	if sz.Height > 0 {
-		w = sz.Width * height / sz.Height
-	}
-	img.Send(cocoa.SelSetSize, cocoa.Size{Width: w, Height: height})
-	img.Send(cocoa.SelSetTemplate, icon.template)
 	return img
+}
+
+// menuItems converts the platform-neutral menu tree into appkit's.
+func menuItems(items []MenuItem) []menu.Item {
+	out := make([]menu.Item, 0, len(items))
+	for _, it := range items {
+		if it.IsSeparator() {
+			out = append(out, menu.Separator())
+			continue
+		}
+		out = append(out, menu.Item{
+			Label:    it.Label,
+			Tooltip:  it.Tooltip,
+			Icon:     nsImage(it.Icon),
+			Disabled: it.Disabled,
+			Checked:  it.Checked,
+			Submenu:  menuItems(it.Submenu),
+			OnClick:  it.OnClick,
+		})
+	}
+	return out
 }

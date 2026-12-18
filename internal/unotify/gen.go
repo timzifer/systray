@@ -1,3 +1,3 @@
 package unotify
 
-//go:generate go run ../../tools/objcgen
+//go:generate go run github.com/timzifer/appkit/cmd/objcgen

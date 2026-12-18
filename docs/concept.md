@@ -35,8 +35,9 @@ Status: concept plus a macOS spike. Nothing here is stable.
 1. `CGO_ENABLED=0` builds for darwin, windows, linux, the BSDs.
 2. Instances, not globals: `systray.New` returns a `*Tray`; several per process.
 3. No `init` side effects, no event loop unless asked for one (`Run`).
-4. Never touch the application delegate, never call `sharedApplication`
-   outside `Run`.
+4. Never touch the application delegate, never call `sharedApplication`:
+   on macOS `NSApp`, its delegate and the loop belong to
+   [appkit](https://github.com/timzifer/appkit), which `Run` delegates to.
 5. Callbacks run on a goroutine owned by the tray, never on the UI thread;
    a slow handler cannot freeze the menu bar.
 6. Extras: click position and icon bounds (to anchor a popover/window next to
@@ -63,16 +64,21 @@ Consequences:
 - **Windows:** the package starts its own goroutine, `LockOSThread`s it,
   creates a message-only window and runs `GetMessage` there. Invisible to the host.
 - **Linux/BSD:** plain goroutines on the session bus connection.
-- **macOS:** all AppKit work goes through `dispatch_async_f` on the main queue
-  (inline when already on the main thread). That only makes progress while
-  somebody runs the main run loop:
+- **macOS:** all AppKit work goes through appkit's `mainthread.Do` (the main
+  dispatch queue; inline when already on the main thread). appkit
+  ([timzifer/appkit](https://github.com/timzifer/appkit), issue #5) is the one
+  place in the process that creates `NSApp` and decides who drives the loop.
+  Work only makes progress while somebody runs the main run loop:
   - a host does (Fyne, gomium's pump, Wails, a Cocoa app) — nothing to do, `New` just works;
   - nobody does — the program calls `systray.Run(ctx, fn)` from `main` with the
     main goroutine locked (`runtime.LockOSThread()` in `init` of package main).
-    `Run` sets the accessory activation policy, runs `[NSApp run]`, and calls
-    `fn` on another goroutine. It stops the loop only after `fn` returned
-    (ending `ctx` asks `fn` to return): trays closed on the way out still
-    need the loop.
+    `Run` installs `NSApp` through `app.Install` with the accessory activation
+    policy and hands over to `mainthread.Run`, which runs `[NSApp run]` and
+    calls `fn` on another goroutine. It stops the loop only after `fn`
+    returned (ending `ctx` asks `fn` to return): trays closed on the way out
+    still need the loop. A second loop owner in the process gets
+    `ErrLoopOwned`; a quit request (logout, shutdown) ends `ctx`, and the
+    process exits once `fn` has returned.
   - `New` waits a bounded time for the main queue and reports `ErrNoMainLoop`
     instead of hanging forever when neither is the case.
 
@@ -134,8 +140,11 @@ pieces move:
   mean owning the most runtime-dependent part of purego, so we depend on purego
   (darwin only) and keep our own discipline on top.
 - **Our symbol list** is `internal/cocoa/symbols.txt`: one line per
-  `Class ±selector` we send. `tools/objcgen` turns it into typed `Cls*`/`Sel*`
-  variables plus a check table (`zsymbols_darwin.go`). `cocoa.Bind()` loads
+  `Class ±selector` we send that is specific to the status item; menus
+  (`appkit/menu`), images (`appkit/image`) and coordinates (`appkit/screen`)
+  come from appkit, with its own list. appkit's `cmd/objcgen` turns it into
+  typed `Cls*`/`Sel*` variables plus a check table (`zsymbols_darwin.go`),
+  resolved by `appkit/objc.Table.Resolve`. `cocoa.Bind()` loads
   AppKit, resolves every class and selector, and verifies each pair with
   `respondsToSelector:`/`instancesRespondToSelector:` before the first message
   is sent — the counterpart to gomium's slot-count check. A selector that is
@@ -148,11 +157,12 @@ needs no FFI at all.
 ## Platform notes
 
 **macOS.** `NSStatusBar systemStatusBar` → `statusItemWithLength:`. One
-runtime-registered target class (`TSYTrayTarget`, NSObject + NSMenuDelegate)
-receives button and item actions; the instance → `*Tray` mapping is a Go map.
+runtime-registered target class (`TSYTrayTarget`) receives the button's
+actions; the instance → `*Tray` mapping is a Go map. The menu is an
+`appkit/menu.Menu` whose clicks go through the tray's event queue.
 Secondary click with `OnClick` set: assign `statusItem.menu`, `performClick:`,
 unassign. Bounds: `button.window.frame`, flipped against the primary screen.
-Images: `NSImage initWithData:`, height 18pt (16pt in menus), `setTemplate:`.
+Images: `appkit/image`, height 18pt (16pt in menus), template flag.
 
 **Windows** (done). `Shell_NotifyIconW` with `NOTIFYICON_VERSION_4` (`NIN_SELECT`,
 `NIN_KEYSELECT`, `WM_CONTEXTMENU` with coordinates in `wParam`),
@@ -188,7 +198,7 @@ GNOME shows SNI only with the AppIndicator extension — documented, not fixed.
    `Notifier`. Its bindings live in `internal/unotify` with their own
    `symbols.txt`, so trays that never notify do not load the framework.
    Completion handlers the system passes in are called through the block
-   ABI directly (`objcbind.CallBlock`): purego's `Block.Invoke` only knows
+   ABI directly (`appkit/objc.CallBlock`): purego's `Block.Invoke` only knows
    blocks purego made. Later: Windows (toast via WinRT, or the tray's balloon
    `NIF_INFO`), `org.freedesktop.Notifications`.
 
@@ -214,7 +224,7 @@ Open: Fyne imports `fyne.io/systray` by path, so a Fyne app switches with a
 - Keyboard shortcuts in menus (macOS `keyEquivalent`, Windows `\t` text only,
   dbusmenu `shortcut`).
 - Whether `Run` needs options (activation policy for a tray app that also
-  shows a Dock icon).
+  shows a Dock icon). Until then: `appkit/app.ShowInDock` at run time.
 
 ## Testing
 
