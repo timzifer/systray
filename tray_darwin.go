@@ -160,10 +160,12 @@ func (p *platformTray) bounds() (r Rect, err error) {
 
 func (p *platformTray) close() {
 	cocoa.Do(func() {
+		// Detach everything while the item is alive: removeStatusItem: and
+		// release may deallocate it (and its button) right away.
 		p.button.Send(cocoa.SelSetTarget, objc.ID(0))
+		p.releaseMenu()
 		objc.ID(cocoa.ClsNSStatusBar).Send(cocoa.SelSystemStatusBar).Send(cocoa.SelRemoveStatusItem, p.item)
 		p.item.Send(cocoa.SelRelease)
-		p.releaseMenu()
 		delete(targets, p.target)
 		p.target.Send(cocoa.SelRelease)
 		p.item, p.button, p.target = 0, 0, 0
