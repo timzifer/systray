@@ -367,6 +367,6 @@ func newImage(icon Icon, height float64) objc.ID {
 // It moves to systray.go once a second backend uses it.
 func (t *Tray) emit(fn func()) {
 	if fn != nil {
-		t.events.push(fn)
+		t.events.Push(fn)
 	}
 }

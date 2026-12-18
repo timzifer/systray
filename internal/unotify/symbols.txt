@@ -1,0 +1,36 @@
+# Objective-C messages the notify package sends, one per line: <Class> <+|-><selector>
+# See internal/cocoa/symbols.txt for the format. Kept apart from AppKit's list
+# so a tray that never notifies does not load UserNotifications.framework.
+#
+# Regenerate after editing: go generate ./internal/unotify
+
+NSObject +alloc
+NSObject -init
+NSObject -release
+
+NSBundle +mainBundle
+NSBundle -bundleIdentifier
+
+NSString +stringWithUTF8String:
+NSString -isEqualToString:
+NSArray +arrayWithObjects:count:
+NSError -localizedDescription
+
+UNUserNotificationCenter +currentNotificationCenter
+UNUserNotificationCenter -setDelegate:
+UNUserNotificationCenter -requestAuthorizationWithOptions:completionHandler:
+UNUserNotificationCenter -addNotificationRequest:withCompletionHandler:
+UNUserNotificationCenter -removeDeliveredNotificationsWithIdentifiers:
+UNUserNotificationCenter -removePendingNotificationRequestsWithIdentifiers:
+
+UNMutableNotificationContent -setTitle:
+UNMutableNotificationContent -setSubtitle:
+UNMutableNotificationContent -setBody:
+UNMutableNotificationContent -setSound:
+UNNotificationSound +defaultSound
+
+UNNotificationRequest +requestWithIdentifier:content:trigger:
+UNNotificationRequest -identifier
+UNNotification -request
+UNNotificationResponse -notification
+UNNotificationResponse -actionIdentifier

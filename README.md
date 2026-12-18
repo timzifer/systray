@@ -43,6 +43,18 @@ application) skip `Run` and call `systray.New` directly.
 
 Try it: `CGO_ENABLED=0 go run ./examples/minimal`.
 
+## Notifications
+
+```go
+n, err := notify.New(notify.Options{OnClick: func(id string) { ... }})
+// macOS: notify.ErrNoBundle unless the process runs from an .app
+err = n.Authorize(ctx)          // asks once
+id, err := n.Send(ctx, notify.Notification{Title: "Done", Body: "Build finished"})
+```
+
+macOS only delivers notifications to application bundles. For development,
+`tools/bundle` wraps a binary (see `examples/notify/main.go`).
+
 ## Layout
 
 | Path | What |
@@ -50,8 +62,13 @@ Try it: `CGO_ENABLED=0 go run ./examples/minimal`.
 | `systray.go`, `menu.go`, `icon.go`, `events.go` | public API, platform independent |
 | `tray_darwin.go`, `run_darwin.go` | macOS backend |
 | `internal/cocoa` | AppKit bindings: `symbols.txt` → `zsymbols_darwin.go`, main-thread dispatch |
-| `tools/objcgen` | generator for `zsymbols_darwin.go` (`go generate ./internal/cocoa`) |
+| `tools/objcgen` | generator for the `zsymbols_darwin.go` tables (`go generate ./...`) |
+| `notify` | notifications (macOS: UNUserNotificationCenter, needs an app bundle) |
+| `internal/unotify` | UserNotifications bindings, same scheme as `internal/cocoa` |
+| `internal/objcbind` | shared table resolution, strings, blocks, autorelease pools |
+| `tools/bundle` | wraps a binary into a minimal `.app` for development |
 | `examples/minimal` | tray-only example |
+| `examples/notify` | tray whose menu sends notifications |
 
 ## License
 

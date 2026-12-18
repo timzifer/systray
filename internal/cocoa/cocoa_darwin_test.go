@@ -13,9 +13,9 @@ func TestBind(t *testing.T) {
 	if err := Bind(); err != nil {
 		t.Fatal(err)
 	}
-	for _, c := range classTable {
-		if *c.ptr == 0 {
-			t.Errorf("class %s unresolved", c.name)
+	for _, c := range symbols.Classes {
+		if *c.Ptr == 0 {
+			t.Errorf("class %s unresolved", c.Name)
 		}
 	}
 }

@@ -16,7 +16,7 @@ func TestGoSelName(t *testing.T) {
 }
 
 func TestGenerateRejectsCollisions(t *testing.T) {
-	_, err := generate([]entry{
+	_, err := generate("x", []entry{
 		{line: 1, class: "A", selector: "fooBar"},
 		{line: 2, class: "A", selector: "foo:bar:"},
 	})

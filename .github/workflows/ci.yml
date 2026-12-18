@@ -29,8 +29,8 @@ jobs:
         run: go generate ./... && git diff --exit-code
       - run: go vet ./...
       - run: go test -race -count=1 ./...
-      # The runners are Linux: every other target is cross-compiled. TestBind (internal/cocoa) checks
-      # symbols.txt against AppKit and needs a Mac; run `go test ./internal/cocoa` there.
+      # The runners are Linux: every other target is cross-compiled. TestBind (internal/cocoa, internal/unotify) checks
+      # the symbols.txt tables against the frameworks and needs a Mac: `go test ./internal/...` there.
       - name: vet and build every target without cgo
         env:
           CGO_ENABLED: "0"

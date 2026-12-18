@@ -15,6 +15,8 @@ import (
 	"context"
 	"errors"
 	"sync"
+
+	"github.com/timzifer/systray/internal/eventq"
 )
 
 var (
@@ -80,16 +82,16 @@ type Tray struct {
 	mu     sync.Mutex
 	cfg    Config
 	closed bool
-	events *eventQueue
+	events *eventq.Queue
 	p      *platformTray
 }
 
 // New creates a tray icon and shows it.
 func New(cfg Config) (*Tray, error) {
-	t := &Tray{cfg: cfg, events: newEventQueue()}
+	t := &Tray{cfg: cfg, events: eventq.New()}
 	p, err := newPlatformTray(t)
 	if err != nil {
-		t.events.close()
+		t.events.Close()
 		return nil, err
 	}
 	t.p = p
@@ -174,6 +176,6 @@ func (t *Tray) Close() error {
 	t.closed = true
 	t.p.close()
 	t.mu.Unlock()
-	t.events.close()
+	t.events.Close()
 	return nil
 }
