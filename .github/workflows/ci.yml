@@ -9,39 +9,9 @@ permissions:
   contents: read
 
 jobs:
-  cross:
-    name: build ${{ matrix.goos }}/${{ matrix.goarch }} (CGO_ENABLED=0)
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { goos: darwin, goarch: arm64 }
-          - { goos: darwin, goarch: amd64 }
-          - { goos: windows, goarch: amd64 }
-          - { goos: windows, goarch: arm64 }
-          - { goos: linux, goarch: amd64 }
-          - { goos: linux, goarch: arm64 }
-          - { goos: freebsd, goarch: amd64 }
-    env:
-      GOOS: ${{ matrix.goos }}
-      GOARCH: ${{ matrix.goarch }}
-      CGO_ENABLED: "0"
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
-      - run: go vet ./...
-      - run: go build ./...
-
-  test:
-    name: test ${{ matrix.os }}
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+  ci:
+    # Self-hosted runners: "agents" for pull requests and branches, "agents-main" for pushes to main
+    runs-on: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'agents-main' || 'agents' }}
     env:
       CGO_ENABLED: "0"
     steps:
@@ -49,18 +19,25 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-      # On macOS this verifies internal/cocoa/symbols.txt against the
-      # runner's AppKit (TestBind).
-      - run: go test ./...
-
-  generated:
-    name: generated code is current
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
-      - run: go generate ./...
-      - run: git diff --exit-code
-      - run: test -z "$(gofmt -l .)"
+          # The runners are long-lived and share their Go module and build caches across repositories.
+          # Saving them to the GitHub cache would upload gigabytes of other projects' data and stall.
+          cache: false
+      - name: Generated code is current
+        run: |
+          go generate ./...
+          git diff --exit-code
+      - name: gofmt
+        run: test -z "$(gofmt -l $(git ls-files '*.go'))" || { gofmt -l $(git ls-files '*.go'); exit 1; }
+      - name: Test
+        run: go test ./...
+      # The runners are Linux only: the other targets are cross-compiled.
+      # TestBind (internal/cocoa) needs a Mac; run it there by hand:
+      # go test ./internal/cocoa
+      - name: Vet and build every target without cgo
+        run: |
+          for target in darwin/arm64 darwin/amd64 windows/amd64 windows/arm64 linux/amd64 linux/arm64 freebsd/amd64; do
+            echo "::group::$target"
+            GOOS=${target%/*} GOARCH=${target#*/} go vet ./...
+            GOOS=${target%/*} GOARCH=${target#*/} go build ./...
+            echo "::endgroup::"
+          done
