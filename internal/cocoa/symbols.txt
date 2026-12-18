@@ -1,8 +1,11 @@
-# Objective-C messages this module sends, one per line: <Class> <+|-><selector>
-# '+' is a class method, '-' an instance method. tools/objcgen turns this list
-# into zsymbols_darwin.go; Bind() verifies every line against the running
-# system before the first message goes out. A selector that is not listed here
-# has no Sel* variable and does not compile.
+# Objective-C messages the tray sends, one per line: <Class> <+|-><selector>
+# '+' is a class method, '-' an instance method. appkit's cmd/objcgen turns
+# this list into zsymbols_darwin.go; Bind() verifies every line against the
+# running system before the first message goes out. A selector that is not
+# listed here has no Sel* variable and does not compile.
+#
+# Only what is specific to the status item lives here: menus, images,
+# coordinates and the main loop come from github.com/timzifer/appkit.
 #
 # Regenerate after editing: go generate ./internal/cocoa
 
@@ -10,29 +13,12 @@ NSObject +alloc
 NSObject -init
 NSObject -retain
 NSObject -release
-NSObject +respondsToSelector:
-NSObject +instancesRespondToSelector:
 
-NSAutoreleasePool -drain
-
-NSString +stringWithUTF8String:
-NSData +dataWithBytes:length:
-NSArray -firstObject
-
-NSApplication +sharedApplication
-NSApplication -setActivationPolicy:
-NSApplication -run
-NSApplication -stop:
-NSApplication -postEvent:atStart:
 NSApplication -currentEvent
 
-NSEvent +otherEventWithType:location:modifierFlags:timestamp:windowNumber:context:subtype:data1:data2:
-NSEvent +mouseLocation
 NSEvent -type
 NSEvent -modifierFlags
 
-NSScreen +screens
-NSScreen -frame
 NSWindow -frame
 
 NSStatusBar +systemStatusBar
@@ -52,24 +38,3 @@ NSStatusBarButton -setAction:
 NSStatusBarButton -sendActionOn:
 NSStatusBarButton -performClick:
 NSStatusBarButton -window
-
-NSMenu -initWithTitle:
-NSMenu -addItem:
-NSMenu -setAutoenablesItems:
-NSMenu -setDelegate:
-
-NSMenuItem +separatorItem
-NSMenuItem -initWithTitle:action:keyEquivalent:
-NSMenuItem -setTarget:
-NSMenuItem -setTag:
-NSMenuItem -tag
-NSMenuItem -setEnabled:
-NSMenuItem -setState:
-NSMenuItem -setToolTip:
-NSMenuItem -setSubmenu:
-NSMenuItem -setImage:
-
-NSImage -initWithData:
-NSImage -size
-NSImage -setSize:
-NSImage -setTemplate:

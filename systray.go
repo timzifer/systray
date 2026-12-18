@@ -108,8 +108,13 @@ func New(cfg Config) (*Tray, error) {
 // runs its own loop, use New alone.
 //
 // On macOS Run must be called from the main goroutine, locked to the main
-// thread (see ErrNotMainThread); it also hides the Dock icon. On the other
-// platforms it just calls fn.
+// thread (see ErrNotMainThread); it also hides the Dock icon. The loop is
+// github.com/timzifer/appkit's mainthread.Run, so other libraries in the
+// process share it instead of starting their own; if one of them already
+// drives the loop, Run fails with appkit's ErrLoopOwned, and New alone is
+// enough. When macOS asks the application to quit (logout, shutdown), ctx
+// ends and the process exits once fn has returned, without Run returning.
+// On the other platforms Run just calls fn.
 func Run(ctx context.Context, fn func(ctx context.Context) error) error {
 	return runLoop(ctx, fn)
 }
