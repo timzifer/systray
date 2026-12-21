@@ -91,6 +91,23 @@ thread, so systray, gomium and other libraries in one process share a single
 loop instead of competing for it. When nobody runs the loop, `New` returns
 `ErrNoMainLoop` instead of hanging.
 
+## Icons
+
+`IconPNG` and `IconImage` make an icon; `Template()` lets the macOS menu bar
+tint it. For a colored badge on a monochrome icon (a status dot, a progress
+ring) use `IconLayers`: the template layer is tinted like a template image,
+the overlay is drawn as it is.
+
+```go
+icon, err := systray.IconLayers(keyShape, blueDot) // same size; leave a margin around the dot transparent
+_ = tray.SetIcon(icon)
+```
+
+On macOS the tint is chosen each time the menu bar draws the icon, so it
+follows light, dark and a dark menu bar over a dark wallpaper without any
+appearance detection. On other platforms, and in menu items, the two layers
+are composed once.
+
 ## Menus
 
 Menus are values, not handles: build the tree and pass it in. To flip a check
