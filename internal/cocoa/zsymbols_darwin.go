@@ -9,7 +9,10 @@ import "github.com/timzifer/appkit/objc"
 // Classes, resolved by Bind.
 var (
 	ClsNSApplication     objc.Class
+	ClsNSColor           objc.Class
 	ClsNSEvent           objc.Class
+	ClsNSGraphicsContext objc.Class
+	ClsNSImage           objc.Class
 	ClsNSObject          objc.Class
 	ClsNSStatusBar       objc.Class
 	ClsNSStatusBarButton objc.Class
@@ -19,36 +22,45 @@ var (
 
 // Selectors, registered by Bind.
 var (
-	SelAlloc                objc.SEL // alloc
-	SelButton               objc.SEL // button
-	SelCurrentEvent         objc.SEL // currentEvent
-	SelFrame                objc.SEL // frame
-	SelInit                 objc.SEL // init
-	SelModifierFlags        objc.SEL // modifierFlags
-	SelPerformClick         objc.SEL // performClick:
-	SelRelease              objc.SEL // release
-	SelRemoveStatusItem     objc.SEL // removeStatusItem:
-	SelRetain               objc.SEL // retain
-	SelSendActionOn         objc.SEL // sendActionOn:
-	SelSetAction            objc.SEL // setAction:
-	SelSetImage             objc.SEL // setImage:
-	SelSetImagePosition     objc.SEL // setImagePosition:
-	SelSetMenu              objc.SEL // setMenu:
-	SelSetTarget            objc.SEL // setTarget:
-	SelSetTitle             objc.SEL // setTitle:
-	SelSetToolTip           objc.SEL // setToolTip:
-	SelSetVisible           objc.SEL // setVisible:
-	SelStatusItemWithLength objc.SEL // statusItemWithLength:
-	SelSystemStatusBar      objc.SEL // systemStatusBar
-	SelType                 objc.SEL // type
-	SelWindow               objc.SEL // window
+	SelAlloc                              objc.SEL // alloc
+	SelButton                             objc.SEL // button
+	SelCGContext                          objc.SEL // CGContext
+	SelCurrentContext                     objc.SEL // currentContext
+	SelCurrentEvent                       objc.SEL // currentEvent
+	SelFrame                              objc.SEL // frame
+	SelImageWithSizeFlippedDrawingHandler objc.SEL // imageWithSize:flipped:drawingHandler:
+	SelInit                               objc.SEL // init
+	SelLabelColor                         objc.SEL // labelColor
+	SelModifierFlags                      objc.SEL // modifierFlags
+	SelPerformClick                       objc.SEL // performClick:
+	SelRelease                            objc.SEL // release
+	SelRemoveStatusItem                   objc.SEL // removeStatusItem:
+	SelRetain                             objc.SEL // retain
+	SelSendActionOn                       objc.SEL // sendActionOn:
+	SelSet                                objc.SEL // set
+	SelSetAction                          objc.SEL // setAction:
+	SelSetCacheMode                       objc.SEL // setCacheMode:
+	SelSetImage                           objc.SEL // setImage:
+	SelSetImagePosition                   objc.SEL // setImagePosition:
+	SelSetMenu                            objc.SEL // setMenu:
+	SelSetTarget                          objc.SEL // setTarget:
+	SelSetTitle                           objc.SEL // setTitle:
+	SelSetToolTip                         objc.SEL // setToolTip:
+	SelSetVisible                         objc.SEL // setVisible:
+	SelStatusItemWithLength               objc.SEL // statusItemWithLength:
+	SelSystemStatusBar                    objc.SEL // systemStatusBar
+	SelType                               objc.SEL // type
+	SelWindow                             objc.SEL // window
 )
 
 // symbols is symbols.txt as an objc.Table.
 var symbols = objc.Table{
 	Classes: []objc.ClassSlot{
 		{Name: "NSApplication", Ptr: &ClsNSApplication},
+		{Name: "NSColor", Ptr: &ClsNSColor},
 		{Name: "NSEvent", Ptr: &ClsNSEvent},
+		{Name: "NSGraphicsContext", Ptr: &ClsNSGraphicsContext},
+		{Name: "NSImage", Ptr: &ClsNSImage},
 		{Name: "NSObject", Ptr: &ClsNSObject},
 		{Name: "NSStatusBar", Ptr: &ClsNSStatusBar},
 		{Name: "NSStatusBarButton", Ptr: &ClsNSStatusBarButton},
@@ -58,16 +70,22 @@ var symbols = objc.Table{
 	Selectors: []objc.SelectorSlot{
 		{Name: "alloc", Ptr: &SelAlloc},
 		{Name: "button", Ptr: &SelButton},
+		{Name: "CGContext", Ptr: &SelCGContext},
+		{Name: "currentContext", Ptr: &SelCurrentContext},
 		{Name: "currentEvent", Ptr: &SelCurrentEvent},
 		{Name: "frame", Ptr: &SelFrame},
+		{Name: "imageWithSize:flipped:drawingHandler:", Ptr: &SelImageWithSizeFlippedDrawingHandler},
 		{Name: "init", Ptr: &SelInit},
+		{Name: "labelColor", Ptr: &SelLabelColor},
 		{Name: "modifierFlags", Ptr: &SelModifierFlags},
 		{Name: "performClick:", Ptr: &SelPerformClick},
 		{Name: "release", Ptr: &SelRelease},
 		{Name: "removeStatusItem:", Ptr: &SelRemoveStatusItem},
 		{Name: "retain", Ptr: &SelRetain},
 		{Name: "sendActionOn:", Ptr: &SelSendActionOn},
+		{Name: "set", Ptr: &SelSet},
 		{Name: "setAction:", Ptr: &SelSetAction},
+		{Name: "setCacheMode:", Ptr: &SelSetCacheMode},
 		{Name: "setImage:", Ptr: &SelSetImage},
 		{Name: "setImagePosition:", Ptr: &SelSetImagePosition},
 		{Name: "setMenu:", Ptr: &SelSetMenu},
@@ -104,5 +122,11 @@ var symbols = objc.Table{
 		{Class: &ClsNSStatusBarButton, Sel: &SelSendActionOn, Static: false, Spell: "-[NSStatusBarButton sendActionOn:]"},
 		{Class: &ClsNSStatusBarButton, Sel: &SelPerformClick, Static: false, Spell: "-[NSStatusBarButton performClick:]"},
 		{Class: &ClsNSStatusBarButton, Sel: &SelWindow, Static: false, Spell: "-[NSStatusBarButton window]"},
+		{Class: &ClsNSImage, Sel: &SelImageWithSizeFlippedDrawingHandler, Static: true, Spell: "+[NSImage imageWithSize:flipped:drawingHandler:]"},
+		{Class: &ClsNSImage, Sel: &SelSetCacheMode, Static: false, Spell: "-[NSImage setCacheMode:]"},
+		{Class: &ClsNSGraphicsContext, Sel: &SelCurrentContext, Static: true, Spell: "+[NSGraphicsContext currentContext]"},
+		{Class: &ClsNSGraphicsContext, Sel: &SelCGContext, Static: false, Spell: "-[NSGraphicsContext CGContext]"},
+		{Class: &ClsNSColor, Sel: &SelLabelColor, Static: true, Spell: "+[NSColor labelColor]"},
+		{Class: &ClsNSColor, Sel: &SelSet, Static: false, Spell: "-[NSColor set]"},
 	},
 }

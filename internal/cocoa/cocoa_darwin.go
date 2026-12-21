@@ -2,8 +2,9 @@
 
 // Package cocoa is the part of AppKit only the tray needs: the generated
 // table of status item classes and selectors (zsymbols_darwin.go), its
-// verification. NSApp, menus, images, coordinates, main-thread dispatch and
-// the run loop come from github.com/timzifer/appkit.
+// verification, and the few CoreGraphics functions IconLayers draws with.
+// NSApp, menus, images, coordinates, main-thread dispatch and the run loop
+// come from github.com/timzifer/appkit.
 package cocoa
 
 import (
@@ -19,7 +20,8 @@ var (
 )
 
 // Bind loads AppKit, resolves every class and selector of symbols.txt and
-// verifies that each listed class answers each listed selector. It is safe to
+// verifies that each listed class answers each listed selector; it also
+// registers the CoreGraphics functions of cg_darwin.go. It is safe to
 // call from any thread and any number of times; the first call decides.
 func Bind() error {
 	bindOnce.Do(func() { bindErr = bind() })
@@ -27,7 +29,10 @@ func Bind() error {
 }
 
 func bind() error {
-	return symbols.Resolve("systray (AppKit)", appKitPath)
+	if err := symbols.Resolve("systray (AppKit)", appKitPath); err != nil {
+		return err
+	}
+	return bindCoreGraphics()
 }
 
 // Point is NSPoint.

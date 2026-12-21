@@ -57,10 +57,10 @@ tried it.
 | Path | What |
 |---|---|
 | `systray.go`, `menu.go`, `icon.go` | public API, platform independent |
-| `tray_darwin.go`, `run_darwin.go` | macOS backend |
+| `tray_darwin.go`, `layers_darwin.go`, `run_darwin.go` | macOS backend (`layers_darwin.go`: the draw-time image of `IconLayers`) |
 | `tray_windows.go` | Windows backend (own UI thread, `Shell_NotifyIcon` version 4) |
 | `tray_other.go`, `run_other.go` | placeholder for platforms without a backend |
-| `internal/cocoa` | status item bindings: `symbols.txt` → `zsymbols_darwin.go` (appkit's `cmd/objcgen`, `go generate ./...`) |
+| `internal/cocoa` | status item bindings: `symbols.txt` → `zsymbols_darwin.go` (appkit's `cmd/objcgen`, `go generate ./...`); the CoreGraphics functions `IconLayers` draws with (`cg_darwin.go`) |
 | `internal/win32` | Win32 procedures (checked at startup), structures, icon and bitmap creation |
 | `internal/pixels` | image scaling and BGRA conversion for native icons |
 | `internal/eventq` | the per-tray queue that runs callbacks in order |

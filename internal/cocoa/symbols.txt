@@ -38,3 +38,11 @@ NSStatusBarButton -setAction:
 NSStatusBarButton -sendActionOn:
 NSStatusBarButton -performClick:
 NSStatusBarButton -window
+
+# IconLayers: an image drawn by a handler at draw time (layers_darwin.go)
+NSImage +imageWithSize:flipped:drawingHandler:
+NSImage -setCacheMode:
+NSGraphicsContext +currentContext
+NSGraphicsContext -CGContext
+NSColor +labelColor
+NSColor -set

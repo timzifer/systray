@@ -181,7 +181,14 @@ func (p *platformTray) close() {
 // Everything below runs on the main thread.
 
 func (p *platformTray) applyIcon(icon Icon) {
-	img := nsImage(icon).NSImage(statusIconHeight)
+	var img objc.ID
+	if icon.layers != nil {
+		img = layeredNSImage(icon.layers, statusIconHeight)
+	}
+	if img == 0 {
+		// A layered icon CoreGraphics refused falls back to its composed PNG.
+		img = nsImage(icon).NSImage(statusIconHeight)
+	}
 	p.button.Send(cocoa.SelSetImage, img)
 	if img != 0 {
 		img.Send(cocoa.SelRelease)

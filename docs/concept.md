@@ -200,6 +200,16 @@ GNOME shows SNI only with the AppIndicator extension — documented, not fixed.
 4. Attention state (`SetAttention(bool)`): SNI `NeedsAttention`; macOS swaps
    to an alternate image; Windows swaps the icon.
 5. Icons from `image.Image` (done), several sizes, light/dark variants.
+   Colored badges on a template icon (done: macOS, [#19](https://github.com/timzifer/systray/issues/19)):
+   `IconLayers(template, overlay)`. A template image cannot carry color, and
+   the menu bar's appearance is not the system theme (light mode over a dark
+   wallpaper gives a dark menu bar), so the icon is tinted at draw time: an
+   `NSImage` from `imageWithSize:flipped:drawingHandler:` with
+   `NSImageCacheNever`, whose handler clips to the template's alpha
+   (`CGContextClipToMask`), fills with `labelColor` as the current drawing
+   appearance resolves it, and draws the overlay. Both layers become
+   `CGImage`s once per icon; a cleanup releases them when AppKit drops the
+   block. Elsewhere, and in menu items, the layers are composed once.
 6. Notifications in `systray/notify` (macOS done): `UNUserNotificationCenter`,
    which serves only processes inside an app bundle with a bundle identifier
    (`New` checks `[[NSBundle mainBundle] bundleIdentifier]` and returns
