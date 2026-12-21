@@ -6,4 +6,4 @@ require github.com/ebitengine/purego v0.11.3
 
 require golang.org/x/sys v0.51.0
 
-require github.com/timzifer/appkit v0.3.0
+require github.com/timzifer/appkit v0.4.0

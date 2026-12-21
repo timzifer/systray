@@ -10,6 +10,7 @@ import (
 
 	"github.com/ebitengine/purego/objc"
 
+	"github.com/timzifer/appkit/app"
 	"github.com/timzifer/appkit/image"
 	"github.com/timzifer/appkit/mainthread"
 	"github.com/timzifer/appkit/menu"
@@ -263,8 +264,8 @@ func (p *platformTray) menuID() objc.ID {
 
 func (p *platformTray) buttonClicked() {
 	secondary := false
-	if app := cocoa.NSApp(); app != 0 {
-		if ev := app.Send(cocoa.SelCurrentEvent); ev != 0 {
+	if nsApp := app.Current(); nsApp != 0 {
+		if ev := nsApp.Send(cocoa.SelCurrentEvent); ev != 0 {
 			typ := objc.Send[uint](ev, cocoa.SelType)
 			mods := objc.Send[uint](ev, cocoa.SelModifierFlags)
 			secondary = typ == nsEventTypeRightMouseUp || mods&nsEventModifierFlagControl != 0
