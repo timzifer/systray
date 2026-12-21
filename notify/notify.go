@@ -2,8 +2,9 @@
 //
 // On macOS it uses UNUserNotificationCenter, which only serves processes
 // inside an application bundle with a bundle identifier: New reports
-// ErrNoBundle for a bare binary (go run, go build). tools/bundle wraps a
-// binary into a minimal .app for development. The user has to allow
+// ErrNoBundle for a bare binary (go run, go build).
+// github.com/timzifer/appkit/cmd/bundle wraps a binary into a minimal .app
+// for development. The user has to allow
 // notifications once; Authorize asks.
 //
 // Other platforms return ErrUnsupported for now.
@@ -23,7 +24,7 @@ var (
 	ErrUnsupported = errors.New("notify: not supported on this platform yet")
 	// ErrNoBundle is returned by New on macOS when the process does not run
 	// from an application bundle with a bundle identifier.
-	ErrNoBundle = errors.New("notify: macOS notifications need an application bundle with a bundle identifier (see tools/bundle)")
+	ErrNoBundle = errors.New("notify: macOS notifications need an application bundle with a bundle identifier (see github.com/timzifer/appkit/cmd/bundle)")
 	// ErrDenied is returned by Authorize when notifications are not allowed:
 	// the user or a policy refused, or macOS does not know the application
 	// at all. The latter happens for bundles it cannot register, such as one

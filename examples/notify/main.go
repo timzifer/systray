@@ -2,7 +2,7 @@
 // shows notifications for an application bundle, so build and wrap it:
 //
 //	go build -o build/notify-demo ./examples/notify
-//	go run ./tools/bundle -id dev.timzifer.systray.notify -o ~/Applications/NotifyDemo.app build/notify-demo
+//	go run github.com/timzifer/appkit/cmd/bundle@latest -id dev.timzifer.systray.notify -o ~/Applications/NotifyDemo.app build/notify-demo
 //	~/Applications/NotifyDemo.app/Contents/MacOS/notify-demo
 //
 // Not /tmp: macOS may refuse to register a bundle there, and Authorize then
