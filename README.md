@@ -1,5 +1,9 @@
 # systray
 
+<p align="center">
+  <img src="docs/images/gopher.png" alt="systray gopher" width="200">
+</p>
+
 [![Go Reference](https://pkg.go.dev/badge/github.com/timzifer/systray.svg)](https://pkg.go.dev/github.com/timzifer/systray)
 [![CI](https://github.com/timzifer/systray/actions/workflows/ci.yml/badge.svg)](https://github.com/timzifer/systray/actions/workflows/ci.yml)
 
