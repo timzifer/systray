@@ -61,9 +61,9 @@ type platformTray struct {
 	target objc.ID    // TSYTrayTarget, retained
 	menu   *menu.Menu // nil without items
 
-	onClick, onSecondary func(ClickEvent)
-	onMenuOpen           func()
-	hasTitle, hasImage   bool
+	onClick, onSecondary    func(ClickEvent)
+	onMenuOpen, onMenuClose func()
+	hasTitle, hasImage      bool
 }
 
 func registerTarget() error {
@@ -102,6 +102,7 @@ func newPlatformTray(t *Tray) (*platformTray, error) {
 		onClick:     cfg.OnClick,
 		onSecondary: cfg.OnSecondaryClick,
 		onMenuOpen:  cfg.OnMenuOpen,
+		onMenuClose: cfg.OnMenuClose,
 	}
 	var menuErr error
 	err := mainthread.DoTimeout(func() {
@@ -213,27 +214,35 @@ func (p *platformTray) updateImagePosition() {
 	p.button.Send(cocoa.SelSetImagePosition, uint(pos))
 }
 
+// applyMenu keeps one menu.Menu for the tray and changes it with Update,
+// which copes with a menu that is on screen: a change of labels, check
+// marks or enabled flags shows at once, a change of structure waits until
+// the menu has closed, and the open menu keeps working meanwhile (issue #8).
 func (p *platformTray) applyMenu(items []MenuItem) error {
-	var m *menu.Menu
-	if len(items) > 0 {
-		var err error
-		m, err = menu.New(menuItems(items), menu.Options{
-			// The tray's queue keeps menu clicks in order with icon clicks.
-			Dispatch:   p.t.emit,
-			OnWillOpen: p.onMenuOpen,
-		})
-		if err != nil {
-			return err
-		}
+	if len(items) == 0 {
+		// Release waits for an open menu to close.
+		p.releaseMenu()
+		return nil
 	}
-	old := p.menu
+	if p.menu != nil {
+		p.menu.Update(menuItems(items))
+		return nil
+	}
+	m, err := menu.New(menuItems(items), menu.Options{
+		// The tray's queue keeps menu clicks in order with icon clicks.
+		Dispatch:   p.t.emit,
+		OnWillOpen: p.onMenuOpen,
+		OnDidClose: p.onMenuClose,
+	})
+	if err != nil {
+		return err
+	}
 	p.menu = m
 	// Without a click handler the status item opens the menu by itself;
 	// with one, the menu is attached only while it is shown (popUpMenu).
 	if p.onClick == nil {
 		p.item.Send(cocoa.SelSetMenu, p.menuID())
 	}
-	old.Release()
 	return nil
 }
 

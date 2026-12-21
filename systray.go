@@ -49,6 +49,9 @@ type Config struct {
 	OnSecondaryClick func(ClickEvent)
 	// OnMenuOpen runs each time the menu is about to open.
 	OnMenuOpen func()
+	// OnMenuClose runs each time the menu has closed, after the handler of
+	// a chosen item has been queued.
+	OnMenuClose func()
 }
 
 // MouseButton says which button triggered a ClickEvent.
@@ -146,7 +149,13 @@ func (t *Tray) SetTooltip(tooltip string) error {
 	return t.update(func(c *Config) { c.Tooltip = tooltip }, (*platformTray).setTooltip)
 }
 
-// SetMenu replaces the whole menu.
+// SetMenu replaces the whole menu. It may be called while the menu is open,
+// from OnMenuOpen or a timer: on macOS a menu with the same structure (the
+// same entries, separators and submenus, only labels, icons, check marks or
+// enabled flags changed) shows the change at once, and its clicks run the new
+// handlers. Otherwise, and on Windows always, the open menu stays as it is
+// and keeps working, and the new one takes its place once it has closed; when
+// SetMenu is called several times meanwhile, the last call wins.
 func (t *Tray) SetMenu(items []MenuItem) error {
 	items = cloneItems(items)
 	return t.update(func(c *Config) { c.Menu = items }, (*platformTray).setMenu)
