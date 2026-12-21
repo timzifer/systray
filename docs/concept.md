@@ -5,11 +5,15 @@ lives alongside other toolkits instead of owning the process, and exposes what
 the platforms offer beyond a menu: click positions, the icon's bounds, scroll,
 an attention state.
 
-Status: concept plus a macOS spike. Nothing here is stable.
+Status: macOS and Windows backends and macOS notifications are done; Linux
+and the BSDs are in progress ([#7](https://github.com/timzifer/systray/pull/7)).
+This document records the design and what is still open. Nothing is stable
+before v1.
 
 ## Why another tray package
 
-`fyne.io/systray` (the current fork of getlantern/systray) works, but:
+[`fyne.io/systray`](https://github.com/fyne-io/systray) (the current fork of
+[getlantern/systray](https://github.com/getlantern/systray)) works, but:
 
 - **cgo on macOS.** Linux (D-Bus, `godbus`) and Windows (`x/sys/windows`) are
   pure Go already; `systray_darwin.go`/`.m` (≈800 lines of Objective-C) are the
@@ -20,8 +24,9 @@ Status: concept plus a macOS spike. Nothing here is stable.
   goroutine for every importer.
 - **It wants the process.** With `Run`/`Register` on macOS it becomes the
   `NSApplication` delegate and calls `[NSApp run]`. Hosts that bring their own
-  `NSApplication` subclass (CEF via gomium needs one implementing
-  `CefAppProtocol`) must not let anyone call `sharedApplication` before them.
+  `NSApplication` subclass (CEF via [gomium](https://github.com/timzifer/gomium)
+  needs one implementing `CefAppProtocol`) must not let anyone call
+  `sharedApplication` before them.
 - **Information thrown away.** StatusNotifierItem's `Activate(x, y)` and
   `SecondaryActivate(x, y)` drop the coordinates, `Scroll` is a no-op, there is
   no way to ask where the icon is.
@@ -65,9 +70,10 @@ Consequences:
   creates a message-only window and runs `GetMessage` there. Invisible to the host.
 - **Linux/BSD:** plain goroutines on the session bus connection.
 - **macOS:** all AppKit work goes through appkit's `mainthread.Do` (the main
-  dispatch queue; inline when already on the main thread). appkit
-  ([timzifer/appkit](https://github.com/timzifer/appkit), issue #5) is the one
-  place in the process that creates `NSApp` and decides who drives the loop.
+  dispatch queue; inline when already on the main thread).
+  [appkit](https://github.com/timzifer/appkit) (split out of this repository,
+  [#5](https://github.com/timzifer/systray/issues/5)) is the one place in
+  the process that creates `NSApp` and decides who drives the loop.
   Work only makes progress while somebody runs the main run loop:
   - a host does (Fyne, gomium's pump, Wails, a Cocoa app) — nothing to do, `New` just works;
   - nobody does — the program calls `systray.Run(ctx, fn)` from `main` with the
@@ -84,24 +90,27 @@ Consequences:
 
 On Windows and Linux `Run` just calls `fn`, so the same `main` works everywhere.
 
-## API sketch
+## API
+
+What exists today; `OnScroll` and `SetAttention` are planned (see *Extras*).
 
 ```go
 tray, err := systray.New(systray.Config{
     Icon:    systray.IconPNG(png).Template(), // Template: macOS only
-    Tooltip: "Sarcina",
+    Tooltip: "Backup",
     Menu: []systray.MenuItem{
         {Label: "Open", OnClick: open},
         systray.Separator(),
         {Label: "Quit", OnClick: cancel},
     },
     OnClick: func(ev systray.ClickEvent) { showPopoverAt(ev.Bounds) },
-    OnScroll: func(ev systray.ScrollEvent) { ... },
+    OnMenuOpen: refreshMenu,                  // SetMenu works while open
+    // OnScroll: func(ev systray.ScrollEvent) { ... }, // planned
 })
 defer tray.Close()
 
 tray.SetTitle("3")
-tray.SetMenu(newItems)      // whole tree; diffed per platform later
+tray.SetMenu(newItems)      // whole tree; macOS updates an open menu in place
 b, _ := tray.Bounds()       // screen rect of the icon, top-left origin
 ```
 
@@ -156,7 +165,7 @@ needs no FFI at all.
 
 ## Platform notes
 
-**macOS.** `NSStatusBar systemStatusBar` → `statusItemWithLength:`. One
+**macOS** (done). `NSStatusBar systemStatusBar` → `statusItemWithLength:`. One
 runtime-registered target class (`TSYTrayTarget`) receives the button's
 actions; the instance → `*Tray` mapping is a Go map. The menu is an
 `appkit/menu.Menu` whose clicks go through the tray's event queue.
@@ -176,7 +185,8 @@ tray so Windows keeps the user's "always show" choice (Windows binds it to the
 executable path). Mouse wheel over the icon is not delivered by the shell;
 `OnScroll` stays nil there.
 
-**Linux/BSD.** StatusNotifierItem + com.canonical.dbusmenu over godbus (the
+**Linux/BSD** (in progress, [#7](https://github.com/timzifer/systray/pull/7)).
+StatusNotifierItem + com.canonical.dbusmenu over godbus (the
 generated interfaces can be regenerated from the XML specs). `Activate(x,y)`,
 `SecondaryActivate`, `Scroll(delta, orientation)`, `Status=NeedsAttention` with
 `AttentionIconPixmap`, `IconPixmap` in ARGB32 network order at several sizes.
@@ -184,12 +194,12 @@ GNOME shows SNI only with the AppIndicator extension — documented, not fixed.
 
 ## Extras, in order
 
-1. Click position and icon bounds (macOS spike has it).
-2. Menu-will-open hook (macOS spike has it).
+1. Click position and icon bounds (done: macOS, Windows).
+2. Menu open/close hooks, `SetMenu` while the menu is open (done: macOS, Windows).
 3. Scroll events (Linux; macOS via `scrollWheel:` on the button).
 4. Attention state (`SetAttention(bool)`): SNI `NeedsAttention`; macOS swaps
    to an alternate image; Windows swaps the icon.
-5. Icons from `image.Image`, several sizes, light/dark variants.
+5. Icons from `image.Image` (done), several sizes, light/dark variants.
 6. Notifications in `systray/notify` (macOS done): `UNUserNotificationCenter`,
    which serves only processes inside an app bundle with a bundle identifier
    (`New` checks `[[NSBundle mainBundle] bundleIdentifier]` and returns
@@ -228,6 +238,9 @@ Open: Fyne imports `fyne.io/systray` by path, so a Fyne app switches with a
 
 ## Testing
 
-The container this is written in has a Go toolchain but no macOS or Windows
-desktop: CI cross-compiles every `GOOS` with `CGO_ENABLED=0` and runs `go vet`;
-behaviour is checked by hand on macOS and Windows with `examples/minimal`.
+CI cross-compiles every `GOOS` with `CGO_ENABLED=0`, runs `go vet` for each
+and the unit tests on Linux. `TestBind` checks the `symbols.txt` tables
+against the installed frameworks and needs a Mac: `go test ./internal/...`
+there.
+Tray behaviour (clicks, menus, bounds) is checked by hand on macOS and Windows
+with `examples/minimal`.

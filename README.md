@@ -1,14 +1,46 @@
 # systray
 
+[![Go Reference](https://pkg.go.dev/badge/github.com/timzifer/systray.svg)](https://pkg.go.dev/github.com/timzifer/systray)
+[![CI](https://github.com/timzifer/systray/actions/workflows/ci.yml/badge.svg)](https://github.com/timzifer/systray/actions/workflows/ci.yml)
+
 A small system tray package for Go that builds with `CGO_ENABLED=0`, lives
 next to other toolkits instead of owning the process, and hands out what the
 platforms know beyond a menu: where the icon is, where the click was.
 
-> **Status: early.** The tray works on macOS (through
-> [purego](https://github.com/ebitengine/purego) and
-> [appkit](https://github.com/timzifer/appkit)) and Windows (`x/sys/windows`);
-> notifications on macOS. Linux returns `ErrUnsupported` for now. Nothing is
-> stable. See [docs/concept.md](docs/concept.md).
+- **No cgo, on every platform.** macOS goes through
+  [purego](https://github.com/ebitengine/purego), Windows through
+  `x/sys/windows`. Cross-compiling to darwin needs no C toolchain.
+- **Trays are values.** `systray.New` returns a `*Tray`; a process may hold
+  several. No package globals, no `init()` side effects.
+- **Plays along with other toolkits.** It never takes over the process. On
+  macOS the one `NSApp` and its run loop belong to
+  [appkit](https://github.com/timzifer/appkit), which systray shares with
+  Fyne, [gomium](https://github.com/timzifer/gomium) or any Cocoa host.
+- **Callbacks off the UI thread.** Handlers run one at a time on a goroutine
+  of the tray's, so a slow handler cannot freeze the menu bar.
+- **More than a menu.** Click position, icon bounds (to anchor a popover next
+  to the icon), menu open/close hooks, menus you can update while they are
+  open, and notifications.
+
+> **Status: early.** The API may change until v1.
+
+| Platform | Tray | Notifications |
+|---|---|---|
+| macOS | ✅ `NSStatusItem` | ✅ `UNUserNotificationCenter` (needs an app bundle) |
+| Windows | ✅ `Shell_NotifyIcon` (version 4) | — |
+| Linux, BSD | planned: StatusNotifierItem over D-Bus ([#7](https://github.com/timzifer/systray/pull/7)) | — |
+
+Unsupported platforms build fine and return `ErrUnsupported` from `New`.
+
+## Install
+
+```sh
+go get github.com/timzifer/systray
+```
+
+Requires the Go version named in [go.mod](go.mod).
+
+## Quick start
 
 ```go
 func init() { runtime.LockOSThread() } // macOS: Run needs the main thread
@@ -40,13 +72,46 @@ func main() {
 }
 ```
 
+Try it:
+
+```sh
+CGO_ENABLED=0 go run ./examples/minimal
+```
+
+### Inside another toolkit
+
 Programs that already run a UI loop (Fyne, a gomium host, any Cocoa
 application) skip `Run` and call `systray.New` directly. On macOS the loop
-belongs to [appkit](https://github.com/timzifer/appkit), which creates `NSApp`
-and decides who drives the main thread, so systray, gomium and other libraries
-in one process share a single loop instead of competing for it.
+belongs to appkit, which creates `NSApp` and decides who drives the main
+thread, so systray, gomium and other libraries in one process share a single
+loop instead of competing for it. When nobody runs the loop, `New` returns
+`ErrNoMainLoop` instead of hanging.
 
-Try it: `CGO_ENABLED=0 go run ./examples/minimal`.
+## Menus
+
+Menus are values, not handles: build the tree and pass it in. To flip a check
+mark or rename an entry, call `SetMenu` with the new tree.
+
+```go
+tray.SetMenu([]systray.MenuItem{
+    {Label: "Pause sync", Checked: paused, OnClick: togglePause},
+    {Label: "Recent", Submenu: recent},
+    systray.Separator(),
+    {Label: "Quit", OnClick: stop},
+})
+```
+
+`SetMenu` may be called while the menu is open, for example from
+`Config.OnMenuOpen`. On macOS a menu with the same structure updates in place;
+otherwise the new menu takes over once the open one has closed.
+
+## Clicks and bounds
+
+With `Config.OnClick` set, the primary click goes to your handler and the
+secondary click opens the menu (or goes to `OnSecondaryClick`). Each
+`ClickEvent` carries the pointer position and the icon's rectangle, with a
+top-left origin on the primary screen, so you can place a window right under
+the icon. `Tray.Bounds` asks for the rectangle at any time.
 
 ## Notifications
 
@@ -58,23 +123,21 @@ id, err := n.Send(ctx, notify.Notification{Title: "Done", Body: "Build finished"
 ```
 
 macOS only delivers notifications to application bundles. For development,
-`tools/bundle` wraps a binary (see `examples/notify/main.go`).
+[`tools/bundle`](tools/bundle) wraps a binary into a minimal `.app` (see
+[`examples/notify`](examples/notify/main.go)):
 
-## Layout
+```sh
+go build -o build/notify-demo ./examples/notify
+go run ./tools/bundle -id dev.example.notify -o ~/Applications/NotifyDemo.app build/notify-demo
+~/Applications/NotifyDemo.app/Contents/MacOS/notify-demo
+```
 
-| Path | What |
-|---|---|
-| `systray.go`, `menu.go`, `icon.go`, `events.go` | public API, platform independent |
-| `tray_darwin.go`, `run_darwin.go` | macOS backend |
-| `tray_windows.go` | Windows backend (own UI thread, `Shell_NotifyIcon` version 4) |
-| `internal/win32` | Win32 procedures (checked at startup), structures, icon and bitmap creation |
-| `internal/pixels` | image scaling and BGRA conversion for native icons |
-| `internal/cocoa` | status item bindings: `symbols.txt` → `zsymbols_darwin.go` (appkit's `cmd/objcgen`, `go generate ./...`) |
-| `notify` | notifications (macOS: UNUserNotificationCenter, needs an app bundle) |
-| `internal/unotify` | UserNotifications bindings, same scheme as `internal/cocoa` |
-| `tools/bundle` | wraps a binary into a minimal `.app` for development |
-| `examples/minimal` | tray-only example |
-| `examples/notify` | tray whose menu sends notifications |
+## Documentation
+
+- API reference: [pkg.go.dev/github.com/timzifer/systray](https://pkg.go.dev/github.com/timzifer/systray)
+- Design and platform notes: [docs/concept.md](docs/concept.md)
+- Contributing and repository layout: [CONTRIBUTING.md](CONTRIBUTING.md)
+- Reporting security issues: [SECURITY.md](SECURITY.md)
 
 ## License
 
