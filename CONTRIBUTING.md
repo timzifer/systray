@@ -66,6 +66,6 @@ tried it.
 | `internal/eventq` | the per-tray queue that runs callbacks in order |
 | `notify` | notifications (macOS: `UNUserNotificationCenter`, needs an app bundle) |
 | `internal/unotify` | UserNotifications bindings, same scheme as `internal/cocoa` |
-| `tools/bundle` | wraps a binary into a minimal `.app` for development |
+| `tools/bundle` | wraps a binary into a minimal `.app` for development; `-agent` adds a LaunchAgent for `appkit/login.Agent` |
 | `examples/minimal` | tray-only example |
 | `examples/notify` | tray whose menu sends notifications |

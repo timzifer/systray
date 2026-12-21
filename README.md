@@ -136,6 +136,25 @@ go run ./tools/bundle -id dev.example.notify -o ~/Applications/NotifyDemo.app bu
 ~/Applications/NotifyDemo.app/Contents/MacOS/notify-demo
 ```
 
+## Background jobs (macOS)
+
+A tray that shows the state of a job (a backup, a sync) should not run the
+job itself: the job has to run while the tray is not running. Ship it as a
+LaunchAgent inside the `.app` and let the tray register it with
+[`appkit/login`](https://github.com/timzifer/appkit/tree/main/login):
+
+```go
+agent := login.Agent("dev.example.backup.agent.plist") // Contents/Library/LaunchAgents
+if err := agent.Register(); errors.Is(err, login.ErrNotFound) { ... }
+if st, _ := agent.Status(); st == login.RequiresApproval {
+    login.OpenSystemSettingsLoginItems()
+}
+```
+
+For development, `tools/bundle -agent PLIST` copies the plist into the
+bundle and checks that its `BundleProgram` names an executable passed after
+the main one.
+
 ## Documentation
 
 - API reference: [pkg.go.dev/github.com/timzifer/systray](https://pkg.go.dev/github.com/timzifer/systray)

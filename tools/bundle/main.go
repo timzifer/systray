@@ -11,6 +11,20 @@
 // (lsregister -f) so system services such as notifications know it; elsewhere
 // both are skipped. Keep bundles out of /tmp: macOS may refuse to register
 // applications there.
+//
+// Further executables after the first go to Contents/MacOS as well, and each
+// -agent plist goes to Contents/Library/LaunchAgents, where
+// github.com/timzifer/appkit/login.Agent registers it with launchd. That is
+// how a tray application ships a background job (a backup, a sync) that runs
+// while the tray is not running:
+//
+//	go run ./tools/bundle -id dev.example.backup -o ~/Applications/Backup.app \
+//		-agent dev.example.backup.agent.plist build/backup-tray build/backup-agent
+//
+// An agent plist names its executable with BundleProgram, a path relative to
+// the bundle (Contents/MacOS/backup-agent), not with Program; bundle checks
+// that for XML plists and that the executable is in the bundle.
+//
 // This is a development aid, not a packaging tool: no icons, no entitlements,
 // no notarization.
 package main
@@ -40,22 +54,45 @@ func main() {
 	version := flag.String("version", "0.0.0", "CFBundleShortVersionString")
 	sign := flag.Bool("sign", runtime.GOOS == "darwin", "sign ad hoc with codesign")
 	register := flag.Bool("register", runtime.GOOS == "darwin", "register the bundle with LaunchServices (lsregister)")
+	var agents []string
+	flag.Func("agent", "LaunchAgent plist to copy into Contents/Library/LaunchAgents (repeatable)", func(s string) error {
+		agents = append(agents, s)
+		return nil
+	})
 	flag.Usage = func() {
-		_, _ = fmt.Fprintln(flag.CommandLine.Output(), "usage: bundle -id ID -o Name.app [flags] EXECUTABLE")
+		_, _ = fmt.Fprintln(flag.CommandLine.Output(), "usage: bundle -id ID -o Name.app [flags] EXECUTABLE [MORE_EXECUTABLES...]")
 		flag.PrintDefaults()
 	}
 	flag.Parse()
-	if *id == "" || *out == "" || flag.NArg() != 1 {
+	if *id == "" || *out == "" || flag.NArg() < 1 {
 		flag.Usage()
 		os.Exit(2)
 	}
-	if err := run(*id, *out, *name, *version, *sign, *register, flag.Arg(0)); err != nil {
+	opts := options{
+		id: *id, out: *out, name: *name, version: *version,
+		sign: *sign, register: *register,
+		exes: flag.Args(), agents: agents,
+	}
+	if err := run(opts); err != nil {
 		fmt.Fprintln(os.Stderr, "bundle:", err)
 		os.Exit(1)
 	}
 }
 
-func run(id, out, name, version string, sign, register bool, exe string) error {
+// options are the command line of bundle. exes[0] is the main executable.
+type options struct {
+	id, out, name, version string
+	sign, register         bool
+	exes                   []string
+	agents                 []string // LaunchAgent plists
+}
+
+func run(o options) error {
+	id, out, name, version, sign, register := o.id, o.out, o.name, o.version, o.sign, o.register
+	if len(o.exes) == 0 {
+		return errors.New("no executable")
+	}
+	exe := o.exes[0]
 	if !bundleIDRe.MatchString(id) {
 		return fmt.Errorf("bundle identifier %q: want reverse-DNS letters, digits and hyphens, like dev.example.tray", id)
 	}
@@ -76,7 +113,18 @@ func run(id, out, name, version string, sign, register bool, exe string) error {
 	if err := os.MkdirAll(macOS, 0o755); err != nil {
 		return err
 	}
-	if err := copyFile(exe, filepath.Join(macOS, exeName), 0o755); err != nil {
+	seen := map[string]bool{}
+	for _, e := range o.exes {
+		base := filepath.Base(e)
+		if seen[base] {
+			return fmt.Errorf("two executables named %s", base)
+		}
+		seen[base] = true
+		if err := copyFile(e, filepath.Join(macOS, base), 0o755); err != nil {
+			return err
+		}
+	}
+	if err := copyAgents(out, o.agents); err != nil {
 		return err
 	}
 	plist, err := infoPlist(map[string]any{
@@ -102,6 +150,14 @@ func run(id, out, name, version string, sign, register bool, exe string) error {
 		fmt.Fprintln(os.Stderr, "bundle: warning:", out, "is in a temporary folder; macOS services (notifications) may refuse to register it - prefer ~/Applications")
 	}
 	if sign {
+		// Nested code first: codesign refuses a bundle whose extra
+		// executables are unsigned, and the agent's signature is the one
+		// its privacy grants and registration attach to.
+		for _, e := range o.exes[1:] {
+			if err := runTool("codesign", "--force", "--sign", "-", filepath.Join(macOS, filepath.Base(e))); err != nil {
+				return err
+			}
+		}
 		if err := runTool("codesign", "--force", "--sign", "-", out); err != nil {
 			return err
 		}
@@ -120,6 +176,117 @@ func run(id, out, name, version string, sign, register bool, exe string) error {
 		}
 	}
 	return nil
+}
+
+// copyAgents copies LaunchAgent plists into Contents/Library/LaunchAgents of
+// the bundle at out, after checking that each one starts an executable inside
+// the bundle.
+func copyAgents(out string, agents []string) error {
+	if len(agents) == 0 {
+		return nil
+	}
+	dir := filepath.Join(out, "Contents", "Library", "LaunchAgents")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	seen := map[string]bool{}
+	for _, a := range agents {
+		base := filepath.Base(a)
+		if !strings.HasSuffix(base, ".plist") {
+			return fmt.Errorf("agent %s: want a .plist file", a)
+		}
+		if seen[base] {
+			return fmt.Errorf("two agents named %s", base)
+		}
+		seen[base] = true
+		data, err := os.ReadFile(a)
+		if err != nil {
+			return err
+		}
+		if err := checkAgent(out, base, data); err != nil {
+			return err
+		}
+		if err := os.WriteFile(filepath.Join(dir, base), data, 0o644); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// checkAgent checks an XML agent plist: launchd starts a bundled agent from
+// BundleProgram, a path relative to the bundle, and ignores it with Program
+// alone. A binary plist is copied unchecked.
+func checkAgent(out, name string, data []byte) error {
+	if bytes.HasPrefix(data, []byte("bplist")) {
+		fmt.Fprintf(os.Stderr, "bundle: warning: agent %s is a binary plist; BundleProgram not checked\n", name)
+		return nil
+	}
+	keys, err := plistStrings(data)
+	if err != nil {
+		return fmt.Errorf("agent %s: %w", name, err)
+	}
+	if keys["Label"] == "" {
+		return fmt.Errorf("agent %s: no Label", name)
+	}
+	prog := keys["BundleProgram"]
+	if prog == "" {
+		if keys["Program"] != "" {
+			return fmt.Errorf("agent %s: has Program but no BundleProgram; a bundled agent names its executable relative to the bundle, e.g. <key>BundleProgram</key><string>Contents/MacOS/agent</string>", name)
+		}
+		return fmt.Errorf("agent %s: no BundleProgram (e.g. Contents/MacOS/agent)", name)
+	}
+	if filepath.IsAbs(prog) || strings.Contains("/"+filepath.ToSlash(prog)+"/", "/../") {
+		return fmt.Errorf("agent %s: BundleProgram %q must be a path inside the bundle", name, prog)
+	}
+	fi, err := os.Stat(filepath.Join(out, filepath.FromSlash(prog)))
+	if err != nil || !fi.Mode().IsRegular() || fi.Mode()&0o111 == 0 {
+		return fmt.Errorf("agent %s: BundleProgram %s is not an executable in the bundle; pass it as an extra EXECUTABLE", name, prog)
+	}
+	return nil
+}
+
+// plistStrings returns the string values of the top-level dictionary of an
+// XML property list.
+func plistStrings(data []byte) (map[string]string, error) {
+	d := xml.NewDecoder(bytes.NewReader(data))
+	d.Strict = false // the DOCTYPE
+	out := map[string]string{}
+	depth, key := 0, ""
+	for {
+		tok, err := d.Token()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return nil, fmt.Errorf("not an XML property list: %w", err)
+		}
+		switch t := tok.(type) {
+		case xml.StartElement:
+			depth++
+			if depth != 3 { // plist > dict > key|value
+				continue
+			}
+			var text string
+			if t.Name.Local == "key" || t.Name.Local == "string" {
+				if err := d.DecodeElement(&text, &t); err != nil {
+					return nil, err
+				}
+				depth--
+			}
+			switch t.Name.Local {
+			case "key":
+				key = text
+			case "string":
+				out[key] = text
+				key = ""
+			default:
+				key = ""
+			}
+		case xml.EndElement:
+			depth--
+		}
+	}
+	return out, nil
 }
 
 const lsregister = "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
