@@ -239,8 +239,7 @@ Open: Fyne imports `fyne.io/systray` by path, so a Fyne app switches with a
 ## Testing
 
 CI cross-compiles every `GOOS` with `CGO_ENABLED=0`, runs `go vet` for each
-and the unit tests on Linux. `TestBind` checks the `symbols.txt` tables
-against the installed frameworks and needs a Mac: `go test ./internal/...`
-there.
+and the unit tests on Linux and macOS; on macOS that includes `TestBind`,
+which checks the `symbols.txt` tables against the installed frameworks.
 Tray behaviour (clicks, menus, bounds) is checked by hand on macOS and Windows
 with `examples/minimal`.
