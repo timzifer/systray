@@ -127,12 +127,12 @@ id, err := n.Send(ctx, notify.Notification{Title: "Done", Body: "Build finished"
 ```
 
 macOS only delivers notifications to application bundles. For development,
-[`tools/bundle`](tools/bundle) wraps a binary into a minimal `.app` (see
+[`appkit/cmd/bundle`](https://github.com/timzifer/appkit/tree/main/cmd/bundle) wraps a binary into a minimal `.app` (see
 [`examples/notify`](examples/notify/main.go)):
 
 ```sh
 go build -o build/notify-demo ./examples/notify
-go run ./tools/bundle -id dev.example.notify -o ~/Applications/NotifyDemo.app build/notify-demo
+go run github.com/timzifer/appkit/cmd/bundle@latest -id dev.example.notify -o ~/Applications/NotifyDemo.app build/notify-demo
 ~/Applications/NotifyDemo.app/Contents/MacOS/notify-demo
 ```
 
@@ -141,7 +141,7 @@ the bundle's icon. `-icon` takes an `.icns` file, or a square PNG of at least
 512x512 (1024x1024 for the largest Retina size) that bundle converts itself:
 
 ```sh
-go run ./tools/bundle -id dev.example.notify -o ~/Applications/NotifyDemo.app \
+go run github.com/timzifer/appkit/cmd/bundle@latest -id dev.example.notify -o ~/Applications/NotifyDemo.app \
     -icon assets/icon-1024.png build/notify-demo
 ```
 
@@ -160,7 +160,7 @@ if st, _ := agent.Status(); st == login.RequiresApproval {
 }
 ```
 
-For development, `tools/bundle -agent PLIST` copies the plist into the
+For development, [`appkit/cmd/bundle`](https://github.com/timzifer/appkit/tree/main/cmd/bundle) `-agent PLIST` copies the plist into the
 bundle and checks that its `BundleProgram` names an executable passed after
 the main one.
 
