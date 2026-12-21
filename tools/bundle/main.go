@@ -25,8 +25,17 @@
 // the bundle (Contents/MacOS/backup-agent), not with Program; bundle checks
 // that for XML plists and that the executable is in the bundle.
 //
-// This is a development aid, not a packaging tool: no icons, no entitlements,
-// no notarization.
+// -icon gives the bundle an icon, which notifications and system dialogs
+// (Touch ID prompts, privacy requests) show for the application. It takes an
+// .icns file as is, or a square PNG of at least 512x512 (1024x1024 for the
+// largest Retina size), which bundle converts itself, so no Xcode tools are
+// needed:
+//
+//	go run ./tools/bundle -id dev.example.notify -o ~/Applications/NotifyDemo.app \
+//		-icon assets/icon-1024.png build/notify-demo
+//
+// This is a development aid, not a packaging tool: no entitlements, no
+// notarization.
 package main
 
 import (
@@ -53,6 +62,7 @@ func main() {
 	name := flag.String("name", "", "display name (default: the .app's base name)")
 	version := flag.String("version", "0.0.0", "CFBundleShortVersionString")
 	sign := flag.Bool("sign", runtime.GOOS == "darwin", "sign ad hoc with codesign")
+	icon := flag.String("icon", "", "application icon: an .icns file, or a square PNG of at least 512x512")
 	register := flag.Bool("register", runtime.GOOS == "darwin", "register the bundle with LaunchServices (lsregister)")
 	var agents []string
 	flag.Func("agent", "LaunchAgent plist to copy into Contents/Library/LaunchAgents (repeatable)", func(s string) error {
@@ -70,7 +80,7 @@ func main() {
 	}
 	opts := options{
 		id: *id, out: *out, name: *name, version: *version,
-		sign: *sign, register: *register,
+		icon: *icon, sign: *sign, register: *register,
 		exes: flag.Args(), agents: agents,
 	}
 	if err := run(opts); err != nil {
@@ -82,6 +92,7 @@ func main() {
 // options are the command line of bundle. exes[0] is the main executable.
 type options struct {
 	id, out, name, version string
+	icon                   string // .icns or .png; empty for none
 	sign, register         bool
 	exes                   []string
 	agents                 []string // LaunchAgent plists
@@ -127,7 +138,7 @@ func run(o options) error {
 	if err := copyAgents(out, o.agents); err != nil {
 		return err
 	}
-	plist, err := infoPlist(map[string]any{
+	info := map[string]any{
 		"CFBundleIdentifier":            id,
 		"CFBundleName":                  name,
 		"CFBundleDisplayName":           name,
@@ -138,7 +149,15 @@ func run(o options) error {
 		"CFBundleVersion":               version,
 		"LSUIElement":                   true,
 		"NSHighResolutionCapable":       true,
-	})
+	}
+	if o.icon != "" {
+		// Before signing: the signature covers Contents/Resources.
+		if err := writeIcon(out, o.icon); err != nil {
+			return err
+		}
+		info["CFBundleIconFile"] = "AppIcon"
+	}
+	plist, err := infoPlist(info)
 	if err != nil {
 		return err
 	}
