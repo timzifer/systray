@@ -27,6 +27,8 @@ UNMutableNotificationContent -setTitle:
 UNMutableNotificationContent -setSubtitle:
 UNMutableNotificationContent -setBody:
 UNMutableNotificationContent -setSound:
+UNMutableNotificationContent -setInterruptionLevel:
+UNMutableNotificationContent -setRelevanceScore:
 UNNotificationSound +defaultSound
 
 UNNotificationRequest +requestWithIdentifier:content:trigger:

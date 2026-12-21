@@ -30,6 +30,18 @@ const (
 	unDefaultActionIdentifier = "com.apple.UNNotificationDefaultActionIdentifier"
 )
 
+// unInterruptionLevel maps a Level to UNNotificationInterruptionLevel
+// (passive 0, active 1, timeSensitive 2, critical 3).
+func unInterruptionLevel(l Level) uint {
+	switch l {
+	case LevelPassive:
+		return 0
+	case LevelTimeSensitive:
+		return 2
+	}
+	return 1
+}
+
 var (
 	delegateOnce  sync.Once
 	delegateErr   error
@@ -158,6 +170,10 @@ func (p *platformNotifier) send(ctx context.Context, note Notification) error {
 		content.Send(u.SelSetBody, akobjc.NSString(note.Body))
 		if !note.Silent {
 			content.Send(u.SelSetSound, objc.ID(u.ClsUNNotificationSound).Send(u.SelDefaultSound))
+		}
+		content.Send(u.SelSetInterruptionLevel, unInterruptionLevel(note.Level))
+		if note.RelevanceScore != 0 {
+			content.Send(u.SelSetRelevanceScore, note.RelevanceScore)
 		}
 		req := objc.ID(u.ClsUNNotificationRequest).Send(u.SelRequestWithIdentifierContentTrigger,
 			akobjc.NSString(note.ID), content, objc.ID(0))

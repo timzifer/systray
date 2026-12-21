@@ -43,6 +43,8 @@ var (
 	SelRequestWithIdentifierContentTrigger              objc.SEL // requestWithIdentifier:content:trigger:
 	SelSetBody                                          objc.SEL // setBody:
 	SelSetDelegate                                      objc.SEL // setDelegate:
+	SelSetInterruptionLevel                             objc.SEL // setInterruptionLevel:
+	SelSetRelevanceScore                                objc.SEL // setRelevanceScore:
 	SelSetSound                                         objc.SEL // setSound:
 	SelSetSubtitle                                      objc.SEL // setSubtitle:
 	SelSetTitle                                         objc.SEL // setTitle:
@@ -85,6 +87,8 @@ var symbols = objc.Table{
 		{Name: "requestWithIdentifier:content:trigger:", Ptr: &SelRequestWithIdentifierContentTrigger},
 		{Name: "setBody:", Ptr: &SelSetBody},
 		{Name: "setDelegate:", Ptr: &SelSetDelegate},
+		{Name: "setInterruptionLevel:", Ptr: &SelSetInterruptionLevel},
+		{Name: "setRelevanceScore:", Ptr: &SelSetRelevanceScore},
 		{Name: "setSound:", Ptr: &SelSetSound},
 		{Name: "setSubtitle:", Ptr: &SelSetSubtitle},
 		{Name: "setTitle:", Ptr: &SelSetTitle},
@@ -110,6 +114,8 @@ var symbols = objc.Table{
 		{Class: &ClsUNMutableNotificationContent, Sel: &SelSetSubtitle, Static: false, Spell: "-[UNMutableNotificationContent setSubtitle:]"},
 		{Class: &ClsUNMutableNotificationContent, Sel: &SelSetBody, Static: false, Spell: "-[UNMutableNotificationContent setBody:]"},
 		{Class: &ClsUNMutableNotificationContent, Sel: &SelSetSound, Static: false, Spell: "-[UNMutableNotificationContent setSound:]"},
+		{Class: &ClsUNMutableNotificationContent, Sel: &SelSetInterruptionLevel, Static: false, Spell: "-[UNMutableNotificationContent setInterruptionLevel:]"},
+		{Class: &ClsUNMutableNotificationContent, Sel: &SelSetRelevanceScore, Static: false, Spell: "-[UNMutableNotificationContent setRelevanceScore:]"},
 		{Class: &ClsUNNotificationSound, Sel: &SelDefaultSound, Static: true, Spell: "+[UNNotificationSound defaultSound]"},
 		{Class: &ClsUNNotificationRequest, Sel: &SelRequestWithIdentifierContentTrigger, Static: true, Spell: "+[UNNotificationRequest requestWithIdentifier:content:trigger:]"},
 		{Class: &ClsUNNotificationRequest, Sel: &SelIdentifier, Static: false, Spell: "-[UNNotificationRequest identifier]"},

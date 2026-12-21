@@ -145,6 +145,13 @@ go run github.com/timzifer/appkit/cmd/bundle@latest -id dev.example.notify -o ~/
     -icon assets/icon-1024.png build/notify-demo
 ```
 
+`Notification.Level` sets the interruption level: `LevelPassive` (list only),
+`LevelActive` (the default) or `LevelTimeSensitive`, for notifications that
+must reach the user during a Focus, such as an approval that expires. Time
+sensitive needs an entitlement that only works with a provisioning profile;
+an ad hoc signed bundle with it does not launch. See
+[docs/notify-time-sensitive.md](docs/notify-time-sensitive.md).
+
 ## Background jobs (macOS)
 
 A tray that shows the state of a job (a backup, a sync) should not run the

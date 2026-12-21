@@ -82,6 +82,18 @@ func app(ctx context.Context, quit func()) error {
 			{Label: "Send silent, with subtitle", OnClick: func() {
 				send(notify.Notification{Title: "Quiet", Subtitle: "no sound", Body: "This one makes no sound.", Silent: true})
 			}},
+			{Label: "Send time-sensitive in 10 s (turn on a Focus)", OnClick: func() {
+				time.AfterFunc(10*time.Second, func() {
+					send(notify.Notification{
+						Title: "Approve?",
+						Body:  "Time sensitive: this one should show during a Focus.",
+						Level: notify.LevelTimeSensitive,
+					})
+				})
+			}},
+			{Label: "Send passive", OnClick: func() {
+				send(notify.Notification{Title: "Passive", Body: "No banner: look in Notification Center.", Level: notify.LevelPassive})
+			}},
 			{Label: "Replace \"status\"", OnClick: func() {
 				send(notify.Notification{ID: "status", Title: "Status", Body: "Updated at " + time.Now().Format(time.TimeOnly)})
 			}},

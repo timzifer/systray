@@ -47,6 +47,54 @@ type Notification struct {
 	Body     string
 	// Silent suppresses the sound.
 	Silent bool
+	// Level says how urgently the notification asks for attention. The
+	// zero value is LevelActive.
+	Level Level
+	// RelevanceScore, from 0 to 1, ranks the notification among the others
+	// of this application in the notification summary: the highest is
+	// featured. Zero leaves the ranking to the system. macOS only.
+	RelevanceScore float64
+}
+
+// Level is the interruption level of a notification: whether it lights up
+// the screen, plays its sound and breaks through a Focus.
+//
+// macOS also knows a critical level, which ignores Focus and the mute
+// switch; it needs an entitlement Apple grants on request, so it is not
+// offered here.
+type Level int
+
+const (
+	// LevelActive shows the notification right away, except during a Focus
+	// that does not allow this application. The default.
+	LevelActive Level = iota
+	// LevelPassive adds the notification to the list without a banner,
+	// sound or lighting up the screen.
+	LevelPassive
+	// LevelTimeSensitive is for notifications that need the user now, such
+	// as an approval that expires: they break through a Focus and stay on
+	// screen longer. The user can switch that off per Focus (System
+	// Settings → Focus → the Focus → Apps → Time Sensitive Notifications)
+	// and per application (System Settings → Notifications → the
+	// application).
+	//
+	// On macOS the application's signature needs the entitlement
+	// com.apple.developer.usernotifications.time-sensitive; without it
+	// macOS delivers the notification as LevelActive, and it stays hidden
+	// during a Focus. See docs/notify-time-sensitive.md.
+	LevelTimeSensitive
+)
+
+func (l Level) String() string {
+	switch l {
+	case LevelActive:
+		return "active"
+	case LevelPassive:
+		return "passive"
+	case LevelTimeSensitive:
+		return "time-sensitive"
+	}
+	return fmt.Sprintf("Level(%d)", int(l))
 }
 
 // Options configure a Notifier.
@@ -92,6 +140,12 @@ func (n *Notifier) Authorize(ctx context.Context) error {
 func (n *Notifier) Send(ctx context.Context, note Notification) (string, error) {
 	if err := n.check(); err != nil {
 		return "", err
+	}
+	if note.Level < LevelActive || note.Level > LevelTimeSensitive {
+		return "", fmt.Errorf("notify: unknown level %v", note.Level)
+	}
+	if note.RelevanceScore < 0 || note.RelevanceScore > 1 || note.RelevanceScore != note.RelevanceScore {
+		return "", fmt.Errorf("notify: relevance score %v not in [0, 1]", note.RelevanceScore)
 	}
 	if note.ID == "" {
 		note.ID = newID()
