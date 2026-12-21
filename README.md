@@ -136,6 +136,15 @@ go run ./tools/bundle -id dev.example.notify -o ~/Applications/NotifyDemo.app bu
 ~/Applications/NotifyDemo.app/Contents/MacOS/notify-demo
 ```
 
+Notifications and system dialogs (Touch ID prompts, privacy requests) show
+the bundle's icon. `-icon` takes an `.icns` file, or a square PNG of at least
+512x512 (1024x1024 for the largest Retina size) that bundle converts itself:
+
+```sh
+go run ./tools/bundle -id dev.example.notify -o ~/Applications/NotifyDemo.app \
+    -icon assets/icon-1024.png build/notify-demo
+```
+
 ## Background jobs (macOS)
 
 A tray that shows the state of a job (a backup, a sync) should not run the
