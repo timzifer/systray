@@ -168,8 +168,17 @@ type platformTray struct {
 
 	handlers map[uint32]func()
 
-	onClick, onSecondary func(ClickEvent)
-	onMenuOpen           func()
+	// tracking is set while TrackPopupMenuEx shows the menu. Its modal loop
+	// dispatches our messages, so a SetMenu may arrive meanwhile: it is held
+	// in pending until the menu has closed, because destroying the open menu
+	// would make the returned command ID look up a handler of the new menu
+	// (issue #8).
+	tracking   bool
+	hasPending bool
+	pending    []MenuItem
+
+	onClick, onSecondary    func(ClickEvent)
+	onMenuOpen, onMenuClose func()
 }
 
 func newPlatformTray(t *Tray) (*platformTray, error) {
@@ -182,6 +191,7 @@ func newPlatformTray(t *Tray) (*platformTray, error) {
 		onClick:     cfg.OnClick,
 		onSecondary: cfg.OnSecondaryClick,
 		onMenuOpen:  cfg.OnMenuOpen,
+		onMenuClose: cfg.OnMenuClose,
 	}
 	var err error
 	do(func() {
@@ -241,6 +251,7 @@ func (p *platformTray) close() {
 		nid := p.nid()
 		_, _, _ = win32.ShellNotifyIconW.Call(win32.NIM_DELETE, uintptr(unsafe.Pointer(&nid)))
 		delete(ui.trays, p.id)
+		p.hasPending, p.pending = false, nil
 		p.release()
 	})
 }
@@ -356,6 +367,11 @@ func iconPixels(icon Icon, premultiply bool) ([]byte, int, error) {
 }
 
 func (p *platformTray) applyMenu(items []MenuItem) {
+	if p.tracking {
+		p.hasPending, p.pending = true, items
+		return
+	}
+	p.hasPending, p.pending = false, nil
 	p.releaseMenu()
 	p.handlers = map[uint32]func(){}
 	if len(items) > 0 {
@@ -467,12 +483,20 @@ func (p *platformTray) popUpMenu(at Point) {
 	// Without the foreground the menu does not close when clicking elsewhere
 	// (KB135788); the WM_NULL afterwards lets the next click through.
 	_, _, _ = win32.SetForegroundWindow.Call(uintptr(ui.hwnd))
+	p.tracking = true
 	cmd, _, _ := win32.TrackPopupMenuEx.Call(uintptr(p.menu),
 		win32.TPM_RIGHTBUTTON|win32.TPM_RETURNCMD|win32.TPM_NONOTIFY,
 		uintptr(int32(at.X)), uintptr(int32(at.Y)), uintptr(ui.hwnd), 0)
+	p.tracking = false
 	_, _, _ = win32.PostMessageW.Call(uintptr(ui.hwnd), win32.WM_NULL, 0, 0)
 	if h := p.handlers[uint32(cmd)]; cmd != 0 && h != nil {
 		p.t.emit(h)
+	}
+	if p.onMenuClose != nil {
+		p.t.emit(p.onMenuClose)
+	}
+	if p.hasPending {
+		p.applyMenu(p.pending)
 	}
 }
 
