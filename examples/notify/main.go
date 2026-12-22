@@ -10,6 +10,10 @@
 //
 // The first start asks for permission; System Settings → Notifications →
 // NotifyDemo changes it later.
+//
+// main.go uses the portable API; macos_darwin.go adds what only macOS
+// offers (a category with actions and text input, the responses) through
+// notify.AppKitOptions and notify.AppKitNote.
 package main
 
 import (
@@ -41,20 +45,8 @@ func main() {
 
 func app(ctx context.Context, quit func()) error {
 	n, err := notify.New(notify.Options{
-		OnClick:    func(id string) { fmt.Println("clicked:", id) },
-		OnResponse: func(r notify.Response) { fmt.Printf("response: %+v\n", r) },
-		Categories: []notify.Category{{
-			ID: "request",
-			Actions: []notify.Action{
-				{ID: "approve-5m", Title: "Approve for 5 min", Icon: "checkmark"},
-				{ID: "approve-1h", Title: "Approve for 1 h", Icon: "checkmark"},
-				{ID: "label", Title: "Approve with a note…", Input: &notify.TextInput{ButtonTitle: "Approve", Placeholder: "Why?"}},
-				{ID: "deny", Title: "Deny", Options: notify.Destructive, Icon: "xmark"},
-			},
-			// Report a swiped-away request as DismissAction.
-			Options: notify.CustomDismissAction,
-		}},
-	})
+		OnClick: func(id string) { fmt.Println("clicked:", id) },
+	}, platformOptions()...)
 	if errors.Is(err, notify.ErrNoBundle) {
 		return fmt.Errorf("%w\nsee the comment at the top of examples/notify/main.go", err)
 	}
@@ -69,10 +61,10 @@ func app(ctx context.Context, quit func()) error {
 	fmt.Println("authorize:", err)
 
 	var count atomic.Int64
-	send := func(note notify.Notification) {
+	send := func(note notify.Notification, opts ...notify.SendOption) {
 		sendCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 		defer cancel()
-		id, err := n.Send(sendCtx, note)
+		id, err := n.Send(sendCtx, note, opts...)
 		fmt.Printf("sent %s: %v\n", id, err)
 	}
 
@@ -98,21 +90,27 @@ func app(ctx context.Context, quit func()) error {
 				send(notify.Notification{ID: "status", Title: "Status", Body: "Updated at " + time.Now().Format(time.TimeOnly)})
 			}},
 			{Label: "Remove \"status\"", OnClick: func() { _ = n.Remove("status") }},
+			{Label: "Send time-sensitive in 10 s", OnClick: func() {
+				// Breaks through a Focus only with the entitlement and a
+				// provisioning profile (appkit/cmd/bundle -profile); without,
+				// macOS delivers it as an ordinary notification.
+				time.AfterFunc(10*time.Second, func() {
+					send(notify.Notification{Title: "Time sensitive", Body: "Sent 10 s ago, maybe during a Focus."},
+						notify.MacOS(notify.MacOSNote{Level: notify.LevelTimeSensitive}))
+				})
+			}},
+			{Label: "Send passive", OnClick: func() {
+				send(notify.Notification{Title: "Passive", Body: "In the list only, no banner."},
+					notify.MacOS(notify.MacOSNote{Level: notify.LevelPassive}))
+			}},
 			{Label: "Send request with actions", OnClick: func() {
 				k := count.Add(1)
 				send(notify.Notification{
-					Title:    "Request",
-					Body:     fmt.Sprintf("Request #%d. Hover for Options, or switch the style to Alerts.", k),
-					Category: "request",
-					Thread:   "requests",
-				})
+					Title: "Request",
+					Body:  fmt.Sprintf("Request #%d. Hover for Options, or switch the style to Alerts.", k),
+				}, requestOptions()...)
 			}},
-			{Label: "List delivered", OnClick: func() {
-				ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-				defer cancel()
-				ids, err := n.Delivered(ctx)
-				fmt.Println("delivered:", ids, err)
-			}},
+			{Label: "List delivered", OnClick: func() { listDelivered(ctx, n) }},
 			systray.Separator(),
 			{Label: "Quit", OnClick: quit},
 		},

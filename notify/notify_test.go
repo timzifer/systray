@@ -2,80 +2,38 @@ package notify
 
 import (
 	"errors"
+	"runtime"
 	"testing"
-	"time"
-
-	"github.com/timzifer/systray/internal/eventq"
 )
 
-func TestSystemErrorIsDenied(t *testing.T) {
-	notAllowed := &SystemError{Domain: "UNErrorDomain", Code: 1, Message: "Notifications are not allowed for this application"}
-	if !errors.Is(notAllowed, ErrDenied) {
-		t.Error("UNErrorCodeNotificationsNotAllowed should match ErrDenied")
-	}
-	other := &SystemError{Domain: "UNErrorDomain", Code: 2, Message: "x"}
-	if errors.Is(other, ErrDenied) {
-		t.Error("other codes must not match ErrDenied")
-	}
-	if got := notAllowed.Error(); got != "notify: Notifications are not allowed for this application (UNErrorDomain 1)" {
-		t.Errorf("Error() = %q", got)
-	}
-}
-
-func TestValidateCategories(t *testing.T) {
-	ok := []Category{
-		{ID: "sign", Actions: []Action{{ID: "approve", Title: "Approve"}, {ID: "deny", Title: "Deny", Options: Destructive}}},
-		{ID: "empty"},
-	}
-	if err := validateCategories(ok); err != nil {
-		t.Errorf("valid categories: %v", err)
-	}
-	for name, cats := range map[string][]Category{
-		"no category ID":   {{}},
-		"category twice":   {{ID: "a"}, {ID: "a"}},
-		"no action ID":     {{ID: "a", Actions: []Action{{Title: "x"}}}},
-		"action twice":     {{ID: "a", Actions: []Action{{ID: "x"}, {ID: "x"}}}},
-		"reserved default": {{ID: "a", Actions: []Action{{ID: DefaultAction}}}},
-		"reserved dismiss": {{ID: "a", Actions: []Action{{ID: DismissAction}}}},
-	} {
-		if err := validateCategories(cats); err == nil {
-			t.Errorf("%s: no error", name)
+func TestLevelString(t *testing.T) {
+	for l, want := range map[Level]string{LevelActive: "active", LevelPassive: "passive", LevelTimeSensitive: "time-sensitive", 9: "Level(9)"} {
+		if got := l.String(); got != want {
+			t.Errorf("%d.String() = %q, want %q", int(l), got, want)
 		}
 	}
 }
 
-func TestRespond(t *testing.T) {
-	type call struct {
-		kind string
-		r    Response
+func TestMacOSOption(t *testing.T) {
+	var cfg sendConfig
+	MacOS(MacOSNote{Level: LevelPassive, Thread: "t"}).apply(&cfg)
+	if cfg.macOS == nil || cfg.macOS.Level != LevelPassive || cfg.macOS.Thread != "t" {
+		t.Errorf("MacOS option: %+v", cfg.macOS)
 	}
-	calls := make(chan call, 10)
-	n := &Notifier{events: eventq.New(), opts: Options{
-		OnClick:    func(id string) { calls <- call{"click", Response{ID: id}} },
-		OnResponse: func(r Response) { calls <- call{"response", r} },
-	}}
-	defer n.events.Close()
+}
 
-	n.respond(Response{ID: "a", Action: DefaultAction})
-	n.respond(Response{ID: "b", Action: "deny"})
-	n.respond(Response{ID: "c", Action: DismissAction})
-	n.respond(Response{ID: "d", Action: "reply", Text: "hi"})
-
-	want := []call{
-		{"click", Response{ID: "a"}},
-		{"response", Response{ID: "a", Action: DefaultAction}},
-		{"response", Response{ID: "b", Action: "deny"}},
-		{"response", Response{ID: "c", Action: DismissAction}},
-		{"response", Response{ID: "d", Action: "reply", Text: "hi"}},
+// TestNewWithoutPlatform: a test binary is no bundle on macOS, and other
+// platforms have no backend yet. Both refuse cleanly.
+func TestNewWithoutPlatform(t *testing.T) {
+	want := ErrUnsupported
+	if runtime.GOOS == "darwin" {
+		want = ErrNoBundle
 	}
-	for i, w := range want {
-		select {
-		case got := <-calls:
-			if got != w {
-				t.Errorf("call %d = %+v, want %+v", i, got, w)
-			}
-		case <-time.After(5 * time.Second):
-			t.Fatalf("call %d did not come", i)
+	n, err := New(Options{}, Option{}) // a zero Option is ignored
+	if !errors.Is(err, want) {
+		if n != nil {
+			_ = n.Close()
 		}
+		t.Fatalf("New = %v; want %v", err, want)
 	}
 }

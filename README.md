@@ -143,30 +143,45 @@ err = n.Authorize(ctx)          // asks once
 id, err := n.Send(ctx, notify.Notification{Title: "Done", Body: "Build finished"})
 ```
 
-Notifications can offer actions. Register categories once, name one per
-notification, and handle the answer in `OnResponse`:
+The API is the same on every platform and kept small. What only one
+platform knows goes in an option, which the other platforms ignore, so no
+build tags are needed:
 
 ```go
-n, err := notify.New(notify.Options{
-    Categories: []notify.Category{{
-        ID: "request",
-        Actions: []notify.Action{
-            {ID: "approve", Title: "Approve", Icon: "checkmark"},
-            {ID: "reply", Title: "Reply…", Input: &notify.TextInput{Placeholder: "Message"}},
-            {ID: "deny", Title: "Deny", Options: notify.Destructive},
-        },
-        Options: notify.CustomDismissAction, // report swipe-away as notify.DismissAction
-    }},
-    OnResponse: func(r notify.Response) { ... }, // r.Action: notify.DefaultAction, notify.DismissAction or an action ID; r.Text for Input
-})
-id, err := n.Send(ctx, notify.Notification{Title: "Request", Body: "...", Category: "request", Thread: "requests"})
+n.Send(ctx, note, notify.MacOS(notify.MacOSNote{
+    Level:  notify.LevelTimeSensitive, // breaks through a Focus (needs an entitlement, see below)
+    Thread: "approvals",
+}))
 ```
 
-The user, not the app, chooses how they show: on a banner (the default)
-actions hide behind "Options" on hover and the banner goes away; on an alert
-(System Settings → Notifications → the app → Alerts) they are buttons and the
-notification stays until it is handled. `Delivered` lists the notifications
-still in Notification Center.
+On macOS, notify is a thin layer over
+[`appkit/notify`](https://github.com/timzifer/appkit/tree/main/notify), which
+owns the notification center. For what goes beyond the portable API
+(categories, actions, text input, responses, `Delivered`), darwin builds
+reach through to it:
+
+```go
+//go:build darwin
+
+n, err := notify.New(opts, notify.AppKitOptions(func(o *appnotify.Options) {
+    o.Categories = []appnotify.Category{{ID: "request", Actions: []appnotify.Action{
+        {ID: "approve", Title: "Approve", Icon: "checkmark"},
+        {ID: "deny", Title: "Deny", Options: appnotify.Destructive},
+    }}}
+    o.OnResponse = func(r appnotify.Response) { ... }
+}))
+id, err := n.Send(ctx, note, notify.AppKitNote(func(x *appnotify.Notification) { x.Category = "request" }))
+ids, err := n.AppKit().Delivered(ctx)
+```
+
+A program that is macOS only can use `appkit/notify` directly.
+
+`LevelTimeSensitive` needs the entitlement
+`com.apple.developer.usernotifications.time-sensitive`, and that needs a
+provisioning profile: signed ad hoc with it, macOS kills the program at
+launch. `appkit/cmd/bundle -sign IDENTITY -entitlements FILE -profile FILE`
+signs a bundle accordingly. Without the entitlement the notification arrives
+as an ordinary one.
 
 macOS only delivers notifications to application bundles. For development,
 [`appkit/cmd/bundle`](https://github.com/timzifer/appkit/tree/main/cmd/bundle) wraps a binary into a minimal `.app` (see
