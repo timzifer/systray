@@ -41,7 +41,19 @@ func main() {
 
 func app(ctx context.Context, quit func()) error {
 	n, err := notify.New(notify.Options{
-		OnClick: func(id string) { fmt.Println("clicked:", id) },
+		OnClick:    func(id string) { fmt.Println("clicked:", id) },
+		OnResponse: func(r notify.Response) { fmt.Printf("response: %+v\n", r) },
+		Categories: []notify.Category{{
+			ID: "request",
+			Actions: []notify.Action{
+				{ID: "approve-5m", Title: "Approve for 5 min", Icon: "checkmark"},
+				{ID: "approve-1h", Title: "Approve for 1 h", Icon: "checkmark"},
+				{ID: "label", Title: "Approve with a note…", Input: &notify.TextInput{ButtonTitle: "Approve", Placeholder: "Why?"}},
+				{ID: "deny", Title: "Deny", Options: notify.Destructive, Icon: "xmark"},
+			},
+			// Report a swiped-away request as DismissAction.
+			Options: notify.CustomDismissAction,
+		}},
 	})
 	if errors.Is(err, notify.ErrNoBundle) {
 		return fmt.Errorf("%w\nsee the comment at the top of examples/notify/main.go", err)
@@ -86,6 +98,21 @@ func app(ctx context.Context, quit func()) error {
 				send(notify.Notification{ID: "status", Title: "Status", Body: "Updated at " + time.Now().Format(time.TimeOnly)})
 			}},
 			{Label: "Remove \"status\"", OnClick: func() { _ = n.Remove("status") }},
+			{Label: "Send request with actions", OnClick: func() {
+				k := count.Add(1)
+				send(notify.Notification{
+					Title:    "Request",
+					Body:     fmt.Sprintf("Request #%d. Hover for Options, or switch the style to Alerts.", k),
+					Category: "request",
+					Thread:   "requests",
+				})
+			}},
+			{Label: "List delivered", OnClick: func() {
+				ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+				defer cancel()
+				ids, err := n.Delivered(ctx)
+				fmt.Println("delivered:", ids, err)
+			}},
 			systray.Separator(),
 			{Label: "Quit", OnClick: quit},
 		},

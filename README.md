@@ -143,6 +143,31 @@ err = n.Authorize(ctx)          // asks once
 id, err := n.Send(ctx, notify.Notification{Title: "Done", Body: "Build finished"})
 ```
 
+Notifications can offer actions. Register categories once, name one per
+notification, and handle the answer in `OnResponse`:
+
+```go
+n, err := notify.New(notify.Options{
+    Categories: []notify.Category{{
+        ID: "request",
+        Actions: []notify.Action{
+            {ID: "approve", Title: "Approve", Icon: "checkmark"},
+            {ID: "reply", Title: "Reply…", Input: &notify.TextInput{Placeholder: "Message"}},
+            {ID: "deny", Title: "Deny", Options: notify.Destructive},
+        },
+        Options: notify.CustomDismissAction, // report swipe-away as notify.DismissAction
+    }},
+    OnResponse: func(r notify.Response) { ... }, // r.Action: notify.DefaultAction, notify.DismissAction or an action ID; r.Text for Input
+})
+id, err := n.Send(ctx, notify.Notification{Title: "Request", Body: "...", Category: "request", Thread: "requests"})
+```
+
+The user, not the app, chooses how they show: on a banner (the default)
+actions hide behind "Options" on hover and the banner goes away; on an alert
+(System Settings → Notifications → the app → Alerts) they are buttons and the
+notification stays until it is handled. `Delivered` lists the notifications
+still in Notification Center.
+
 macOS only delivers notifications to application bundles. For development,
 [`appkit/cmd/bundle`](https://github.com/timzifer/appkit/tree/main/cmd/bundle) wraps a binary into a minimal `.app` (see
 [`examples/notify`](examples/notify/main.go)):

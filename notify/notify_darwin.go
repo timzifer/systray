@@ -27,8 +27,43 @@ const (
 	unPresentationOptionList   = 1 << 3
 	unPresentationOptionBanner = 1 << 4
 
-	unDefaultActionIdentifier = "com.apple.UNNotificationDefaultActionIdentifier"
+	unActionOptionAuthenticationRequired = 1 << 0
+	unActionOptionDestructive            = 1 << 1
+	unActionOptionForeground             = 1 << 2
+
+	unCategoryOptionCustomDismissAction        = 1 << 0
+	unCategoryOptionHiddenPreviewsShowTitle    = 1 << 2
+	unCategoryOptionHiddenPreviewsShowSubtitle = 1 << 3
 )
+
+// Action icons arrived with macOS 12. They are not in symbols.txt, whose
+// every line must exist for Bind to pass; actionIcons looks them up once.
+var (
+	iconOnce          sync.Once
+	clsActionIcon     objc.Class
+	selIconWithName   objc.SEL // +[UNNotificationActionIcon iconWithSystemImageName:]
+	selActionWithIcon objc.SEL // +[UNNotificationAction actionWithIdentifier:title:options:icon:]
+	selTextWithIcon   objc.SEL // +[UNTextInputNotificationAction actionWithIdentifier:title:options:icon:textInputButtonTitle:textInputPlaceholder:]
+)
+
+// actionIcons reports whether this system has action icons.
+func actionIcons() bool {
+	iconOnce.Do(func() {
+		c := objc.GetClass("UNNotificationActionIcon")
+		selIconWithName = objc.RegisterName("iconWithSystemImageName:")
+		selActionWithIcon = objc.RegisterName("actionWithIdentifier:title:options:icon:")
+		selTextWithIcon = objc.RegisterName("actionWithIdentifier:title:options:icon:textInputButtonTitle:textInputPlaceholder:")
+		responds := func(c objc.Class, sel objc.SEL) bool {
+			return objc.Send[bool](objc.ID(c), u.SelRespondsToSelector, sel)
+		}
+		if c != 0 && responds(c, selIconWithName) &&
+			responds(u.ClsUNNotificationAction, selActionWithIcon) &&
+			responds(u.ClsUNTextInputNotificationAction, selTextWithIcon) {
+			clsActionIcon = c
+		}
+	})
+	return clsActionIcon != 0
+}
 
 var (
 	delegateOnce  sync.Once
@@ -65,16 +100,18 @@ func registerDelegate() error {
 				Cmd: objc.RegisterName("userNotificationCenter:didReceiveNotificationResponse:withCompletionHandler:"),
 				Fn: func(_ objc.ID, _ objc.SEL, _, response objc.ID, handler unsafe.Pointer) {
 					defer akobjc.CallBlock(handler)
-					action := response.Send(u.SelActionIdentifier)
-					if !objc.Send[bool](action, u.SelIsEqualToString, akobjc.NSString(unDefaultActionIdentifier)) {
-						return
+					r := Response{
+						ID:     akobjc.GoString(response.Send(u.SelNotification).Send(u.SelRequest).Send(u.SelIdentifier)),
+						Action: akobjc.GoString(response.Send(u.SelActionIdentifier)),
 					}
-					id := akobjc.GoString(response.Send(u.SelNotification).Send(u.SelRequest).Send(u.SelIdentifier))
+					if objc.Send[bool](response, u.SelIsKindOfClass, objc.ID(u.ClsUNTextInputNotificationResponse)) {
+						r.Text = akobjc.GoString(response.Send(u.SelUserText))
+					}
 					activeMu.Lock()
 					p := active
 					activeMu.Unlock()
 					if p != nil {
-						p.n.clicked(id)
+						p.n.respond(r)
 					}
 				},
 			},
@@ -156,6 +193,12 @@ func (p *platformNotifier) send(ctx context.Context, note Notification) error {
 			content.Send(u.SelSetSubtitle, akobjc.NSString(note.Subtitle))
 		}
 		content.Send(u.SelSetBody, akobjc.NSString(note.Body))
+		if note.Category != "" {
+			content.Send(u.SelSetCategoryIdentifier, akobjc.NSString(note.Category))
+		}
+		if note.Thread != "" {
+			content.Send(u.SelSetThreadIdentifier, akobjc.NSString(note.Thread))
+		}
 		if !note.Silent {
 			content.Send(u.SelSetSound, objc.ID(u.ClsUNNotificationSound).Send(u.SelDefaultSound))
 		}
@@ -173,13 +216,114 @@ func (p *platformNotifier) send(ctx context.Context, note Notification) error {
 	}
 }
 
+func (p *platformNotifier) setCategories(cats []Category) error {
+	akobjc.WithPool(func() {
+		objs := make([]objc.ID, len(cats))
+		for i, c := range cats {
+			objs[i] = category(c)
+		}
+		p.center.Send(u.SelSetNotificationCategories, objc.ID(u.ClsNSSet).Send(u.SelSetWithArray, nsArray(objs)))
+	})
+	return nil
+}
+
+// category builds an autoreleased UNNotificationCategory.
+func category(c Category) objc.ID {
+	actions := make([]objc.ID, len(c.Actions))
+	for i, a := range c.Actions {
+		actions[i] = action(a)
+	}
+	var opts uint
+	if c.Options&CustomDismissAction != 0 {
+		opts |= unCategoryOptionCustomDismissAction
+	}
+	if c.Options&HiddenPreviewsShowTitle != 0 {
+		opts |= unCategoryOptionHiddenPreviewsShowTitle
+	}
+	if c.Options&HiddenPreviewsShowSubtitle != 0 {
+		opts |= unCategoryOptionHiddenPreviewsShowSubtitle
+	}
+	id, acts, intents := akobjc.NSString(c.ID), nsArray(actions), nsArray(nil)
+	if c.HiddenPreviewsBodyPlaceholder != "" {
+		return objc.ID(u.ClsUNNotificationCategory).Send(u.SelCategoryWithIdentifierActionsIntentIdentifiersHiddenPreviewsBodyPlaceholderOptions,
+			id, acts, intents, akobjc.NSString(c.HiddenPreviewsBodyPlaceholder), opts)
+	}
+	return objc.ID(u.ClsUNNotificationCategory).Send(u.SelCategoryWithIdentifierActionsIntentIdentifiersOptions, id, acts, intents, opts)
+}
+
+// action builds an autoreleased UNNotificationAction or
+// UNTextInputNotificationAction.
+func action(a Action) objc.ID {
+	var opts uint
+	if a.Options&AuthenticationRequired != 0 {
+		opts |= unActionOptionAuthenticationRequired
+	}
+	if a.Options&Destructive != 0 {
+		opts |= unActionOptionDestructive
+	}
+	if a.Options&Foreground != 0 {
+		opts |= unActionOptionForeground
+	}
+	id, title := akobjc.NSString(a.ID), akobjc.NSString(a.Title)
+	var icon objc.ID
+	if a.Icon != "" && actionIcons() {
+		icon = objc.ID(clsActionIcon).Send(selIconWithName, akobjc.NSString(a.Icon))
+	}
+	if in := a.Input; in != nil {
+		button := in.ButtonTitle
+		if button == "" {
+			button = "Send"
+		}
+		b, ph := akobjc.NSString(button), akobjc.NSString(in.Placeholder)
+		if icon != 0 {
+			return objc.ID(u.ClsUNTextInputNotificationAction).Send(selTextWithIcon, id, title, opts, icon, b, ph)
+		}
+		return objc.ID(u.ClsUNTextInputNotificationAction).Send(u.SelActionWithIdentifierTitleOptionsTextInputButtonTitleTextInputPlaceholder, id, title, opts, b, ph)
+	}
+	if icon != 0 {
+		return objc.ID(u.ClsUNNotificationAction).Send(selActionWithIcon, id, title, opts, icon)
+	}
+	return objc.ID(u.ClsUNNotificationAction).Send(u.SelActionWithIdentifierTitleOptions, id, title, opts)
+}
+
+func (p *platformNotifier) delivered(ctx context.Context) ([]string, error) {
+	done := make(chan []string, 1)
+	block := objc.NewBlock(func(_ objc.Block, notes objc.ID) {
+		n := objc.Send[uint](notes, u.SelCount)
+		ids := make([]string, 0, n)
+		for i := range n {
+			note := notes.Send(u.SelObjectAtIndex, i)
+			ids = append(ids, akobjc.GoString(note.Send(u.SelRequest).Send(u.SelIdentifier)))
+		}
+		done <- ids
+	})
+	akobjc.WithPool(func() {
+		p.center.Send(u.SelGetDeliveredNotificationsWithCompletionHandler, block)
+	})
+	block.Release()
+	select {
+	case ids := <-done:
+		return ids, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
+// nsArray returns an autoreleased NSArray of objs.
+func nsArray(objs []objc.ID) objc.ID {
+	if len(objs) == 0 {
+		return objc.ID(u.ClsNSArray).Send(u.SelArrayWithObjectsCount, unsafe.Pointer(nil), uint(0))
+	}
+	return objc.ID(u.ClsNSArray).Send(u.SelArrayWithObjectsCount, unsafe.Pointer(&objs[0]), uint(len(objs)))
+}
+
 func (p *platformNotifier) remove(ids []string) {
 	akobjc.WithPool(func() {
 		objs := make([]objc.ID, len(ids))
 		for i, id := range ids {
 			objs[i] = akobjc.NSString(id)
 		}
-		arr := objc.ID(u.ClsNSArray).Send(u.SelArrayWithObjectsCount, unsafe.Pointer(&objs[0]), uint(len(objs)))
+		arr := nsArray(objs)
 		p.center.Send(u.SelRemoveDeliveredNotificationsWithIdentifiers, arr)
 		p.center.Send(u.SelRemovePendingNotificationRequestsWithIdentifiers, arr)
 	})
@@ -207,13 +351,5 @@ func nsError(e objc.ID) error {
 		Domain:  akobjc.GoString(e.Send(u.SelDomain)),
 		Code:    objc.Send[int](e, u.SelCode),
 		Message: akobjc.GoString(e.Send(u.SelLocalizedDescription)),
-	}
-}
-
-// clicked queues OnClick for id. It moves to notify.go once a second
-// backend reports clicks.
-func (n *Notifier) clicked(id string) {
-	if f := n.opts.OnClick; f != nil {
-		n.events.Push(func() { f(id) })
 	}
 }
