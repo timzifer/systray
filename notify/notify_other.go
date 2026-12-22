@@ -33,9 +33,11 @@ func (e *SystemError) Error() string {
 	return fmt.Sprintf("notify: %s (%s %d)", e.Message, e.Domain, e.Code)
 }
 
-type platformNew struct{}
+// platformNew and platformSend get fields with the Windows and Linux
+// backends.
+type platformNew struct{} //nolint:unused // see above
 
-type platformSend struct{}
+type platformSend struct{} //nolint:unused // see above
 
 // platformNotifier is a placeholder until Windows and Linux land.
 type platformNotifier struct{}

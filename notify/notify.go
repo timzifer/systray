@@ -71,13 +71,15 @@ type SendOption struct {
 	apply func(*sendConfig)
 }
 
+// newConfig and sendConfig collect the options. Each backend reads its own
+// part; on a platform without a backend nothing reads them yet.
 type newConfig struct {
-	platform platformNew
+	platform platformNew //nolint:unused // read by the darwin backend
 }
 
 type sendConfig struct {
 	macOS    *MacOSNote
-	platform platformSend
+	platform platformSend //nolint:unused // read by the darwin backend
 }
 
 // MacOSNote holds what only macOS knows about a notification.
