@@ -210,23 +210,18 @@ GNOME shows SNI only with the AppIndicator extension — documented, not fixed.
    appearance resolves it, and draws the overlay. Both layers become
    `CGImage`s once per icon; a cleanup releases them when AppKit drops the
    block. Elsewhere, and in menu items, the layers are composed once.
-6. Notifications in `systray/notify` (macOS done): `UNUserNotificationCenter`,
-   which serves only processes inside an app bundle with a bundle identifier
-   (`New` checks `[[NSBundle mainBundle] bundleIdentifier]` and returns
-   `ErrNoBundle`; without it `currentNotificationCenter` raises and kills the
-   process). The center has one delegate per process, so there is one open
-   `Notifier`. Its bindings live in `internal/unotify` with their own
-   `symbols.txt`, so trays that never notify do not load the framework.
-   Completion handlers the system passes in are called through the block
-   ABI directly (`appkit/objc.CallBlock`): purego's `Block.Invoke` only knows
-   blocks purego made. Categories and actions (`UNNotificationCategory`,
-   `UNNotificationAction`, `UNTextInputNotificationAction`) are registered
-   all at once, since `setNotificationCategories:` replaces the whole set;
-   every response goes to `OnResponse` (`OnClick` stays for the default
-   action). Action icons (macOS 12) are not in `symbols.txt`, so `Bind`
-   still passes on older systems: they are looked up at run time and left
-   out where missing. Later: Windows (toast via WinRT, or the tray's balloon
-   `NIF_INFO`), `org.freedesktop.Notifications`.
+6. Notifications in `systray/notify` (macOS done): a portable facade.
+   The macOS implementation lives in
+   [`appkit/notify`](https://github.com/timzifer/appkit/tree/main/notify)
+   (timzifer/appkit#21), because the notification center's delegate is a
+   process-wide resource and the bundle and signing requirements live in
+   appkit already. systray keeps a small common API (title, subtitle,
+   body, silent, click) plus platform options: portable option types such
+   as `MacOS(MacOSNote{Level, RelevanceScore, Thread})`, ignored on other
+   platforms, and darwin-only pass-throughs to appkit (`AppKitOptions`,
+   `AppKitNote`, `Notifier.AppKit`). Later: Windows (toast via WinRT, or
+   the tray's balloon `NIF_INFO`), `org.freedesktop.Notifications`, each
+   with its own option type.
 
 ## Fyne compatibility
 
