@@ -8,45 +8,64 @@ import "github.com/timzifer/appkit/objc"
 
 // Classes, resolved by Bind.
 var (
-	ClsNSArray                      objc.Class
-	ClsNSError                      objc.Class
-	ClsNSObject                     objc.Class
-	ClsNSString                     objc.Class
-	ClsUNMutableNotificationContent objc.Class
-	ClsUNNotification               objc.Class
-	ClsUNNotificationRequest        objc.Class
-	ClsUNNotificationResponse       objc.Class
-	ClsUNNotificationSound          objc.Class
-	ClsUNUserNotificationCenter     objc.Class
+	ClsNSArray                         objc.Class
+	ClsNSError                         objc.Class
+	ClsNSObject                        objc.Class
+	ClsNSSet                           objc.Class
+	ClsNSString                        objc.Class
+	ClsUNMutableNotificationContent    objc.Class
+	ClsUNNotification                  objc.Class
+	ClsUNNotificationAction            objc.Class
+	ClsUNNotificationCategory          objc.Class
+	ClsUNNotificationRequest           objc.Class
+	ClsUNNotificationResponse          objc.Class
+	ClsUNNotificationSound             objc.Class
+	ClsUNTextInputNotificationAction   objc.Class
+	ClsUNTextInputNotificationResponse objc.Class
+	ClsUNUserNotificationCenter        objc.Class
 )
 
 // Selectors, registered by Bind.
 var (
-	SelActionIdentifier                                 objc.SEL // actionIdentifier
-	SelAddNotificationRequestWithCompletionHandler      objc.SEL // addNotificationRequest:withCompletionHandler:
-	SelAlloc                                            objc.SEL // alloc
-	SelArrayWithObjectsCount                            objc.SEL // arrayWithObjects:count:
-	SelCode                                             objc.SEL // code
-	SelCurrentNotificationCenter                        objc.SEL // currentNotificationCenter
-	SelDefaultSound                                     objc.SEL // defaultSound
-	SelDomain                                           objc.SEL // domain
-	SelIdentifier                                       objc.SEL // identifier
-	SelInit                                             objc.SEL // init
-	SelIsEqualToString                                  objc.SEL // isEqualToString:
-	SelLocalizedDescription                             objc.SEL // localizedDescription
-	SelNotification                                     objc.SEL // notification
-	SelRelease                                          objc.SEL // release
-	SelRemoveDeliveredNotificationsWithIdentifiers      objc.SEL // removeDeliveredNotificationsWithIdentifiers:
-	SelRemovePendingNotificationRequestsWithIdentifiers objc.SEL // removePendingNotificationRequestsWithIdentifiers:
-	SelRequest                                          objc.SEL // request
-	SelRequestAuthorizationWithOptionsCompletionHandler objc.SEL // requestAuthorizationWithOptions:completionHandler:
-	SelRequestWithIdentifierContentTrigger              objc.SEL // requestWithIdentifier:content:trigger:
-	SelSetBody                                          objc.SEL // setBody:
-	SelSetDelegate                                      objc.SEL // setDelegate:
-	SelSetSound                                         objc.SEL // setSound:
-	SelSetSubtitle                                      objc.SEL // setSubtitle:
-	SelSetTitle                                         objc.SEL // setTitle:
-	SelStringWithUTF8String                             objc.SEL // stringWithUTF8String:
+	SelActionIdentifier                                                                   objc.SEL // actionIdentifier
+	SelActionWithIdentifierTitleOptions                                                   objc.SEL // actionWithIdentifier:title:options:
+	SelActionWithIdentifierTitleOptionsTextInputButtonTitleTextInputPlaceholder           objc.SEL // actionWithIdentifier:title:options:textInputButtonTitle:textInputPlaceholder:
+	SelAddNotificationRequestWithCompletionHandler                                        objc.SEL // addNotificationRequest:withCompletionHandler:
+	SelAlloc                                                                              objc.SEL // alloc
+	SelArrayWithObjectsCount                                                              objc.SEL // arrayWithObjects:count:
+	SelCategoryWithIdentifierActionsIntentIdentifiersHiddenPreviewsBodyPlaceholderOptions objc.SEL // categoryWithIdentifier:actions:intentIdentifiers:hiddenPreviewsBodyPlaceholder:options:
+	SelCategoryWithIdentifierActionsIntentIdentifiersOptions                              objc.SEL // categoryWithIdentifier:actions:intentIdentifiers:options:
+	SelCode                                                                               objc.SEL // code
+	SelCount                                                                              objc.SEL // count
+	SelCurrentNotificationCenter                                                          objc.SEL // currentNotificationCenter
+	SelDefaultSound                                                                       objc.SEL // defaultSound
+	SelDomain                                                                             objc.SEL // domain
+	SelGetDeliveredNotificationsWithCompletionHandler                                     objc.SEL // getDeliveredNotificationsWithCompletionHandler:
+	SelIdentifier                                                                         objc.SEL // identifier
+	SelInit                                                                               objc.SEL // init
+	SelIsEqualToString                                                                    objc.SEL // isEqualToString:
+	SelIsKindOfClass                                                                      objc.SEL // isKindOfClass:
+	SelLocalizedDescription                                                               objc.SEL // localizedDescription
+	SelNotification                                                                       objc.SEL // notification
+	SelObjectAtIndex                                                                      objc.SEL // objectAtIndex:
+	SelRelease                                                                            objc.SEL // release
+	SelRemoveDeliveredNotificationsWithIdentifiers                                        objc.SEL // removeDeliveredNotificationsWithIdentifiers:
+	SelRemovePendingNotificationRequestsWithIdentifiers                                   objc.SEL // removePendingNotificationRequestsWithIdentifiers:
+	SelRequest                                                                            objc.SEL // request
+	SelRequestAuthorizationWithOptionsCompletionHandler                                   objc.SEL // requestAuthorizationWithOptions:completionHandler:
+	SelRequestWithIdentifierContentTrigger                                                objc.SEL // requestWithIdentifier:content:trigger:
+	SelRespondsToSelector                                                                 objc.SEL // respondsToSelector:
+	SelSetBody                                                                            objc.SEL // setBody:
+	SelSetCategoryIdentifier                                                              objc.SEL // setCategoryIdentifier:
+	SelSetDelegate                                                                        objc.SEL // setDelegate:
+	SelSetNotificationCategories                                                          objc.SEL // setNotificationCategories:
+	SelSetSound                                                                           objc.SEL // setSound:
+	SelSetSubtitle                                                                        objc.SEL // setSubtitle:
+	SelSetThreadIdentifier                                                                objc.SEL // setThreadIdentifier:
+	SelSetTitle                                                                           objc.SEL // setTitle:
+	SelSetWithArray                                                                       objc.SEL // setWithArray:
+	SelStringWithUTF8String                                                               objc.SEL // stringWithUTF8String:
+	SelUserText                                                                           objc.SEL // userText
 )
 
 // symbols is symbols.txt as an objc.Table.
@@ -55,40 +74,59 @@ var symbols = objc.Table{
 		{Name: "NSArray", Ptr: &ClsNSArray},
 		{Name: "NSError", Ptr: &ClsNSError},
 		{Name: "NSObject", Ptr: &ClsNSObject},
+		{Name: "NSSet", Ptr: &ClsNSSet},
 		{Name: "NSString", Ptr: &ClsNSString},
 		{Name: "UNMutableNotificationContent", Ptr: &ClsUNMutableNotificationContent},
 		{Name: "UNNotification", Ptr: &ClsUNNotification},
+		{Name: "UNNotificationAction", Ptr: &ClsUNNotificationAction},
+		{Name: "UNNotificationCategory", Ptr: &ClsUNNotificationCategory},
 		{Name: "UNNotificationRequest", Ptr: &ClsUNNotificationRequest},
 		{Name: "UNNotificationResponse", Ptr: &ClsUNNotificationResponse},
 		{Name: "UNNotificationSound", Ptr: &ClsUNNotificationSound},
+		{Name: "UNTextInputNotificationAction", Ptr: &ClsUNTextInputNotificationAction},
+		{Name: "UNTextInputNotificationResponse", Ptr: &ClsUNTextInputNotificationResponse},
 		{Name: "UNUserNotificationCenter", Ptr: &ClsUNUserNotificationCenter},
 	},
 	Selectors: []objc.SelectorSlot{
 		{Name: "actionIdentifier", Ptr: &SelActionIdentifier},
+		{Name: "actionWithIdentifier:title:options:", Ptr: &SelActionWithIdentifierTitleOptions},
+		{Name: "actionWithIdentifier:title:options:textInputButtonTitle:textInputPlaceholder:", Ptr: &SelActionWithIdentifierTitleOptionsTextInputButtonTitleTextInputPlaceholder},
 		{Name: "addNotificationRequest:withCompletionHandler:", Ptr: &SelAddNotificationRequestWithCompletionHandler},
 		{Name: "alloc", Ptr: &SelAlloc},
 		{Name: "arrayWithObjects:count:", Ptr: &SelArrayWithObjectsCount},
+		{Name: "categoryWithIdentifier:actions:intentIdentifiers:hiddenPreviewsBodyPlaceholder:options:", Ptr: &SelCategoryWithIdentifierActionsIntentIdentifiersHiddenPreviewsBodyPlaceholderOptions},
+		{Name: "categoryWithIdentifier:actions:intentIdentifiers:options:", Ptr: &SelCategoryWithIdentifierActionsIntentIdentifiersOptions},
 		{Name: "code", Ptr: &SelCode},
+		{Name: "count", Ptr: &SelCount},
 		{Name: "currentNotificationCenter", Ptr: &SelCurrentNotificationCenter},
 		{Name: "defaultSound", Ptr: &SelDefaultSound},
 		{Name: "domain", Ptr: &SelDomain},
+		{Name: "getDeliveredNotificationsWithCompletionHandler:", Ptr: &SelGetDeliveredNotificationsWithCompletionHandler},
 		{Name: "identifier", Ptr: &SelIdentifier},
 		{Name: "init", Ptr: &SelInit},
 		{Name: "isEqualToString:", Ptr: &SelIsEqualToString},
+		{Name: "isKindOfClass:", Ptr: &SelIsKindOfClass},
 		{Name: "localizedDescription", Ptr: &SelLocalizedDescription},
 		{Name: "notification", Ptr: &SelNotification},
+		{Name: "objectAtIndex:", Ptr: &SelObjectAtIndex},
 		{Name: "release", Ptr: &SelRelease},
 		{Name: "removeDeliveredNotificationsWithIdentifiers:", Ptr: &SelRemoveDeliveredNotificationsWithIdentifiers},
 		{Name: "removePendingNotificationRequestsWithIdentifiers:", Ptr: &SelRemovePendingNotificationRequestsWithIdentifiers},
 		{Name: "request", Ptr: &SelRequest},
 		{Name: "requestAuthorizationWithOptions:completionHandler:", Ptr: &SelRequestAuthorizationWithOptionsCompletionHandler},
 		{Name: "requestWithIdentifier:content:trigger:", Ptr: &SelRequestWithIdentifierContentTrigger},
+		{Name: "respondsToSelector:", Ptr: &SelRespondsToSelector},
 		{Name: "setBody:", Ptr: &SelSetBody},
+		{Name: "setCategoryIdentifier:", Ptr: &SelSetCategoryIdentifier},
 		{Name: "setDelegate:", Ptr: &SelSetDelegate},
+		{Name: "setNotificationCategories:", Ptr: &SelSetNotificationCategories},
 		{Name: "setSound:", Ptr: &SelSetSound},
 		{Name: "setSubtitle:", Ptr: &SelSetSubtitle},
+		{Name: "setThreadIdentifier:", Ptr: &SelSetThreadIdentifier},
 		{Name: "setTitle:", Ptr: &SelSetTitle},
+		{Name: "setWithArray:", Ptr: &SelSetWithArray},
 		{Name: "stringWithUTF8String:", Ptr: &SelStringWithUTF8String},
+		{Name: "userText", Ptr: &SelUserText},
 	},
 	Checks: []objc.Check{
 		{Class: &ClsNSObject, Sel: &SelAlloc, Static: true, Spell: "+[NSObject alloc]"},
@@ -116,5 +154,19 @@ var symbols = objc.Table{
 		{Class: &ClsUNNotification, Sel: &SelRequest, Static: false, Spell: "-[UNNotification request]"},
 		{Class: &ClsUNNotificationResponse, Sel: &SelNotification, Static: false, Spell: "-[UNNotificationResponse notification]"},
 		{Class: &ClsUNNotificationResponse, Sel: &SelActionIdentifier, Static: false, Spell: "-[UNNotificationResponse actionIdentifier]"},
+		{Class: &ClsNSObject, Sel: &SelRespondsToSelector, Static: true, Spell: "+[NSObject respondsToSelector:]"},
+		{Class: &ClsNSObject, Sel: &SelIsKindOfClass, Static: false, Spell: "-[NSObject isKindOfClass:]"},
+		{Class: &ClsNSArray, Sel: &SelCount, Static: false, Spell: "-[NSArray count]"},
+		{Class: &ClsNSArray, Sel: &SelObjectAtIndex, Static: false, Spell: "-[NSArray objectAtIndex:]"},
+		{Class: &ClsNSSet, Sel: &SelSetWithArray, Static: true, Spell: "+[NSSet setWithArray:]"},
+		{Class: &ClsUNUserNotificationCenter, Sel: &SelSetNotificationCategories, Static: false, Spell: "-[UNUserNotificationCenter setNotificationCategories:]"},
+		{Class: &ClsUNUserNotificationCenter, Sel: &SelGetDeliveredNotificationsWithCompletionHandler, Static: false, Spell: "-[UNUserNotificationCenter getDeliveredNotificationsWithCompletionHandler:]"},
+		{Class: &ClsUNMutableNotificationContent, Sel: &SelSetCategoryIdentifier, Static: false, Spell: "-[UNMutableNotificationContent setCategoryIdentifier:]"},
+		{Class: &ClsUNMutableNotificationContent, Sel: &SelSetThreadIdentifier, Static: false, Spell: "-[UNMutableNotificationContent setThreadIdentifier:]"},
+		{Class: &ClsUNNotificationCategory, Sel: &SelCategoryWithIdentifierActionsIntentIdentifiersOptions, Static: true, Spell: "+[UNNotificationCategory categoryWithIdentifier:actions:intentIdentifiers:options:]"},
+		{Class: &ClsUNNotificationCategory, Sel: &SelCategoryWithIdentifierActionsIntentIdentifiersHiddenPreviewsBodyPlaceholderOptions, Static: true, Spell: "+[UNNotificationCategory categoryWithIdentifier:actions:intentIdentifiers:hiddenPreviewsBodyPlaceholder:options:]"},
+		{Class: &ClsUNNotificationAction, Sel: &SelActionWithIdentifierTitleOptions, Static: true, Spell: "+[UNNotificationAction actionWithIdentifier:title:options:]"},
+		{Class: &ClsUNTextInputNotificationAction, Sel: &SelActionWithIdentifierTitleOptionsTextInputButtonTitleTextInputPlaceholder, Static: true, Spell: "+[UNTextInputNotificationAction actionWithIdentifier:title:options:textInputButtonTitle:textInputPlaceholder:]"},
+		{Class: &ClsUNTextInputNotificationResponse, Sel: &SelUserText, Static: false, Spell: "-[UNTextInputNotificationResponse userText]"},
 	},
 }

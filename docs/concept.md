@@ -219,7 +219,13 @@ GNOME shows SNI only with the AppIndicator extension — documented, not fixed.
    `symbols.txt`, so trays that never notify do not load the framework.
    Completion handlers the system passes in are called through the block
    ABI directly (`appkit/objc.CallBlock`): purego's `Block.Invoke` only knows
-   blocks purego made. Later: Windows (toast via WinRT, or the tray's balloon
+   blocks purego made. Categories and actions (`UNNotificationCategory`,
+   `UNNotificationAction`, `UNTextInputNotificationAction`) are registered
+   all at once, since `setNotificationCategories:` replaces the whole set;
+   every response goes to `OnResponse` (`OnClick` stays for the default
+   action). Action icons (macOS 12) are not in `symbols.txt`, so `Bind`
+   still passes on older systems: they are looked up at run time and left
+   out where missing. Later: Windows (toast via WinRT, or the tray's balloon
    `NIF_INFO`), `org.freedesktop.Notifications`.
 
 ## Fyne compatibility
