@@ -5,8 +5,7 @@ lives alongside other toolkits instead of owning the process, and exposes what
 the platforms offer beyond a menu: click positions, the icon's bounds, scroll,
 an attention state.
 
-Status: macOS and Windows backends and macOS notifications are done; Linux
-and the BSDs are in progress ([#7](https://github.com/timzifer/systray/pull/7)).
+Status: the macOS and Windows backends are done; Linux and the BSDs are in progress ([#7](https://github.com/timzifer/systray/pull/7)).
 This document records the design and what is still open. Nothing is stable
 before v1.
 
@@ -47,7 +46,7 @@ before v1.
    a slow handler cannot freeze the menu bar.
 6. Extras: click position and icon bounds (to anchor a popover/window next to
    the icon), scroll events, attention state, icons from `image.Image`,
-   menu-will-open hook, light/dark aware icons, notifications (separate package).
+   menu-will-open hook, light/dark aware icons, notifications (now the module keryx).
 7. A drop-in for existing `fyne.io/systray` users in its own module
    (`compatibility/fyne`).
 
@@ -210,18 +209,9 @@ GNOME shows SNI only with the AppIndicator extension — documented, not fixed.
    appearance resolves it, and draws the overlay. Both layers become
    `CGImage`s once per icon; a cleanup releases them when AppKit drops the
    block. Elsewhere, and in menu items, the layers are composed once.
-6. Notifications in `systray/notify` (macOS done): a portable facade.
-   The macOS implementation lives in
-   [`macapp/notify`](https://github.com/timzifer/go-macapp/tree/main/notify)
-   (timzifer/appkit#21), because the notification center's delegate is a
-   process-wide resource and the bundle and signing requirements live in
-   go-macapp already. systray keeps a small common API (title, subtitle,
-   body, silent, click) plus platform options: portable option types such
-   as `MacOS(MacOSNote{Level, RelevanceScore, Thread})`, ignored on other
-   platforms, and darwin-only pass-throughs to go-macapp (`AppKitOptions`,
-   `AppKitNote`, `Notifier.AppKit`). Later: Windows (toast via WinRT, or
-   the tray's balloon `NIF_INFO`), `org.freedesktop.Notifications`, each
-   with its own option type.
+6. Notifications: not here. The package `notify` became the module
+   [keryx](https://github.com/timzifer/keryx) after v0.8.0. Neither module
+   knows the other.
 
 ## Fyne compatibility
 
