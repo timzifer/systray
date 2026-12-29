@@ -12,13 +12,27 @@ permissions:
 # (internal/cocoa, internal/unotify) checks the symbols.txt tables against the frameworks and needs a Mac
 # with a window server. Every other target is cross-compiled.
 jobs:
+  # "test (macos)" runs on Intel and is a required check. Apple silicon runners are often not to be had: GitHub
+  # then cancels the job after 15 minutes. So that job is optional, and its failure does not fail the workflow.
   test:
+    name: ${{ matrix.name }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        include:
+          - name: test (macos)
+            os: macos-26-intel
+            optional: false
+          - name: test (macos-latest, optional)
+            os: macos-latest
+            optional: true
+          - name: test (ubuntu-latest)
+            os: ubuntu-latest
+            optional: false
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    continue-on-error: ${{ matrix.optional }}
+    # The timeout also counts the wait for a macOS runner.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
