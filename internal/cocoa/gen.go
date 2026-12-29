@@ -1,3 +1,3 @@
 package cocoa
 
-//go:generate go run github.com/timzifer/appkit/cmd/objcgen
+//go:generate go run github.com/timzifer/go-objc/cmd/objcgen

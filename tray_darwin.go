@@ -10,11 +10,11 @@ import (
 
 	"github.com/ebitengine/purego/objc"
 
-	"github.com/timzifer/appkit/image"
-	"github.com/timzifer/appkit/mainthread"
-	"github.com/timzifer/appkit/menu"
-	akobjc "github.com/timzifer/appkit/objc"
-	"github.com/timzifer/appkit/screen"
+	"github.com/timzifer/go-macapp/app"
+	"github.com/timzifer/go-macapp/image"
+	"github.com/timzifer/go-macapp/mainthread"
+	"github.com/timzifer/go-macapp/menu"
+	akobjc "github.com/timzifer/go-objc"
 
 	"github.com/timzifer/systray/internal/cocoa"
 )
@@ -61,9 +61,9 @@ type platformTray struct {
 	target objc.ID    // TSYTrayTarget, retained
 	menu   *menu.Menu // nil without items
 
-	onClick, onSecondary func(ClickEvent)
-	onMenuOpen           func()
-	hasTitle, hasImage   bool
+	onClick, onSecondary    func(ClickEvent)
+	onMenuOpen, onMenuClose func()
+	hasTitle, hasImage      bool
 }
 
 func registerTarget() error {
@@ -102,6 +102,7 @@ func newPlatformTray(t *Tray) (*platformTray, error) {
 		onClick:     cfg.OnClick,
 		onSecondary: cfg.OnSecondaryClick,
 		onMenuOpen:  cfg.OnMenuOpen,
+		onMenuClose: cfg.OnMenuClose,
 	}
 	var menuErr error
 	err := mainthread.DoTimeout(func() {
@@ -179,7 +180,14 @@ func (p *platformTray) close() {
 // Everything below runs on the main thread.
 
 func (p *platformTray) applyIcon(icon Icon) {
-	img := nsImage(icon).NSImage(statusIconHeight)
+	var img objc.ID
+	if icon.layers != nil {
+		img = layeredNSImage(icon.layers, statusIconHeight)
+	}
+	if img == 0 {
+		// A layered icon CoreGraphics refused falls back to its composed PNG.
+		img = nsImage(icon).NSImage(statusIconHeight)
+	}
 	p.button.Send(cocoa.SelSetImage, img)
 	if img != 0 {
 		img.Send(cocoa.SelRelease)
@@ -213,27 +221,35 @@ func (p *platformTray) updateImagePosition() {
 	p.button.Send(cocoa.SelSetImagePosition, uint(pos))
 }
 
+// applyMenu keeps one menu.Menu for the tray and changes it with Update,
+// which copes with a menu that is on screen: a change of labels, check
+// marks or enabled flags shows at once, a change of structure waits until
+// the menu has closed, and the open menu keeps working meanwhile (issue #8).
 func (p *platformTray) applyMenu(items []MenuItem) error {
-	var m *menu.Menu
-	if len(items) > 0 {
-		var err error
-		m, err = menu.New(menuItems(items), menu.Options{
-			// The tray's queue keeps menu clicks in order with icon clicks.
-			Dispatch:   p.t.emit,
-			OnWillOpen: p.onMenuOpen,
-		})
-		if err != nil {
-			return err
-		}
+	if len(items) == 0 {
+		// Release waits for an open menu to close.
+		p.releaseMenu()
+		return nil
 	}
-	old := p.menu
+	if p.menu != nil {
+		p.menu.Update(menuItems(items))
+		return nil
+	}
+	m, err := menu.New(menuItems(items), menu.Options{
+		// The tray's queue keeps menu clicks in order with icon clicks.
+		Dispatch:   p.t.emit,
+		OnWillOpen: p.onMenuOpen,
+		OnDidClose: p.onMenuClose,
+	})
+	if err != nil {
+		return err
+	}
 	p.menu = m
 	// Without a click handler the status item opens the menu by itself;
 	// with one, the menu is attached only while it is shown (popUpMenu).
 	if p.onClick == nil {
 		p.item.Send(cocoa.SelSetMenu, p.menuID())
 	}
-	old.Release()
 	return nil
 }
 
@@ -254,14 +270,15 @@ func (p *platformTray) menuID() objc.ID {
 
 func (p *platformTray) buttonClicked() {
 	secondary := false
-	if app := cocoa.NSApp(); app != 0 {
-		if ev := app.Send(cocoa.SelCurrentEvent); ev != 0 {
+	if nsApp := app.Current(); nsApp != 0 {
+		if ev := nsApp.Send(cocoa.SelCurrentEvent); ev != 0 {
 			typ := objc.Send[uint](ev, cocoa.SelType)
 			mods := objc.Send[uint](ev, cocoa.SelModifierFlags)
 			secondary = typ == nsEventTypeRightMouseUp || mods&nsEventModifierFlagControl != 0
 		}
 	}
-	click := ClickEvent{Button: ButtonPrimary, Position: Point(screen.MouseLocation()), Bounds: p.iconBounds()}
+	mouse := cocoa.MouseLocation()
+	click := ClickEvent{Button: ButtonPrimary, Position: Point{X: mouse.X, Y: mouse.Y}, Bounds: p.iconBounds()}
 	handler := p.onClick
 	if secondary {
 		click.Button = ButtonSecondary
@@ -291,8 +308,8 @@ func (p *platformTray) iconBounds() Rect {
 	if win == 0 {
 		return Rect{}
 	}
-	f := objc.Send[cocoa.Rect](win, cocoa.SelFrame)
-	return Rect(screen.FromAppKit(f.Origin.X, f.Origin.Y, f.Size.Width, f.Size.Height))
+	r := cocoa.FromAppKit(objc.Send[cocoa.Rect](win, cocoa.SelFrame))
+	return Rect{X: r.Origin.X, Y: r.Origin.Y, Width: r.Size.Width, Height: r.Size.Height}
 }
 
 // nsImage converts an Icon; the zero Icon gives the zero image.
@@ -304,7 +321,7 @@ func nsImage(icon Icon) image.Image {
 	return img
 }
 
-// menuItems converts the platform-neutral menu tree into appkit's.
+// menuItems converts the platform-neutral menu tree into go-macapp's.
 func menuItems(items []MenuItem) []menu.Item {
 	out := make([]menu.Item, 0, len(items))
 	for _, it := range items {

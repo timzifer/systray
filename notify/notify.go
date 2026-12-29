@@ -1,39 +1,43 @@
-// Package notify shows desktop notifications. It builds without cgo.
+// Package notify shows desktop notifications through one small API for
+// every platform. It builds without cgo.
 //
-// On macOS it uses UNUserNotificationCenter, which only serves processes
-// inside an application bundle with a bundle identifier: New reports
-// ErrNoBundle for a bare binary (go run, go build). tools/bundle wraps a
-// binary into a minimal .app for development. The user has to allow
-// notifications once; Authorize asks.
+//	n, err := notify.New(notify.Options{OnClick: func(id string) { ... }})
+//	if err != nil {
+//		return err // macOS: ErrNoBundle unless the process runs from an .app
+//	}
+//	defer n.Close()
+//	if err := n.Authorize(ctx); err != nil {
+//		return err
+//	}
+//	id, err := n.Send(ctx, notify.Notification{Title: "Done", Body: "Build finished"})
+//
+// # Platforms
+//
+// On macOS it is a thin layer over github.com/timzifer/go-macapp/notify, which
+// owns the notification center: notifications need an application bundle
+// with a bundle identifier (New reports ErrNoBundle for a bare binary);
+// github.com/timzifer/go-macapp/cmd/bundle wraps a binary into a minimal .app
+// for development. The user has to allow notifications once; Authorize asks.
 //
 // Other platforms return ErrUnsupported for now.
+//
+// # Platform options
+//
+// What only one platform knows goes in an option, so the common API stays
+// small. Options for a platform are accepted everywhere and ignored on the
+// others, so no build tags are needed:
+//
+//	n.Send(ctx, note, notify.MacOS(notify.MacOSNote{Level: notify.LevelTimeSensitive, Thread: "approvals"}))
+//
+// For everything macapp/notify offers (categories, actions, text input,
+// responses, Delivered), darwin builds also have AppKitOptions, AppKitNote
+// and Notifier.AppKit; code that uses them needs a darwin build tag. A
+// program that is macOS only can as well use macapp/notify directly.
 package notify
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"sync"
-
-	"github.com/timzifer/systray/internal/eventq"
-)
-
-var (
-	// ErrUnsupported is returned on platforms without an implementation yet.
-	ErrUnsupported = errors.New("notify: not supported on this platform yet")
-	// ErrNoBundle is returned by New on macOS when the process does not run
-	// from an application bundle with a bundle identifier.
-	ErrNoBundle = errors.New("notify: macOS notifications need an application bundle with a bundle identifier (see tools/bundle)")
-	// ErrDenied is returned by Authorize when notifications are not allowed:
-	// the user or a policy refused, or macOS does not know the application
-	// at all. The latter happens for bundles it cannot register, such as one
-	// under /tmp; build into ~/Applications or another regular folder.
-	ErrDenied = errors.New("notify: notifications are not allowed for this application")
-	// ErrInUse is returned by New while another Notifier is open: the
-	// notification center has one delegate per process.
-	ErrInUse = errors.New("notify: another Notifier is open")
-	// ErrClosed is returned by methods of a closed Notifier.
-	ErrClosed = errors.New("notify: notifier is closed")
 )
 
 // Notification is one notification.
@@ -51,105 +55,122 @@ type Notification struct {
 // Options configure a Notifier.
 type Options struct {
 	// OnClick runs when the user clicks a notification of this process,
-	// with that notification's ID. It runs on a goroutine of the Notifier,
-	// one call at a time.
+	// with that notification's ID. It runs on a goroutine of the library's,
+	// one call at a time, never on the main thread.
 	OnClick func(id string)
+}
+
+// Option is a platform option for New, such as AppKitOptions on darwin.
+// Options for Windows and Linux follow with their backends.
+type Option struct {
+	apply func(*newConfig)
+}
+
+// SendOption is a platform option for Send, such as MacOS.
+type SendOption struct {
+	apply func(*sendConfig)
+}
+
+// newConfig and sendConfig collect the options. Each backend reads its own
+// part; on a platform without a backend nothing reads them yet.
+type newConfig struct {
+	platform platformNew //nolint:unused // read by the darwin backend
+}
+
+type sendConfig struct {
+	macOS    *MacOSNote
+	platform platformSend //nolint:unused // read by the darwin backend
+}
+
+// MacOSNote holds what only macOS knows about a notification.
+type MacOSNote struct {
+	// Level is the interruption level. The zero value is LevelActive.
+	Level Level
+	// RelevanceScore, from 0 to 1, ranks the notification among the others
+	// of this application in the notification summary. Zero leaves the
+	// ranking to the system.
+	RelevanceScore float64
+	// Thread groups notifications: those with the same Thread are stacked
+	// together. Empty: the system's default group.
+	Thread string
+}
+
+// MacOS sets what only macOS knows about a notification. Other platforms
+// ignore it.
+func MacOS(m MacOSNote) SendOption {
+	return SendOption{apply: func(c *sendConfig) { c.macOS = &m }}
+}
+
+// Level is the interruption level of a notification (MacOSNote.Level).
+type Level int
+
+const (
+	// LevelActive shows the notification right away, except during a Focus
+	// that does not allow this application. The default.
+	LevelActive Level = iota
+	// LevelPassive adds the notification to the list without a banner,
+	// sound or lighting up the screen.
+	LevelPassive
+	// LevelTimeSensitive breaks through a Focus. On macOS it needs the
+	// entitlement com.apple.developer.usernotifications.time-sensitive and
+	// a provisioning profile; see github.com/timzifer/go-macapp/notify.
+	// Without the entitlement it is delivered as LevelActive.
+	LevelTimeSensitive
+)
+
+func (l Level) String() string {
+	switch l {
+	case LevelActive:
+		return "active"
+	case LevelPassive:
+		return "passive"
+	case LevelTimeSensitive:
+		return "time-sensitive"
+	}
+	return fmt.Sprintf("Level(%d)", int(l))
 }
 
 // Notifier sends notifications. A process has at most one open Notifier.
 type Notifier struct {
-	mu     sync.Mutex
-	closed bool
-	opts   Options
-	events *eventq.Queue
-	p      *platformNotifier
+	p *platformNotifier
 }
 
-// New opens the Notifier of this process.
-func New(opts Options) (*Notifier, error) {
-	n := &Notifier{opts: opts, events: eventq.New()}
-	p, err := newPlatformNotifier(n)
+// New opens the Notifier of this process. platform options apply on their
+// platform and are ignored elsewhere.
+func New(opts Options, platform ...Option) (*Notifier, error) {
+	var cfg newConfig
+	for _, o := range platform {
+		if o.apply != nil {
+			o.apply(&cfg)
+		}
+	}
+	p, err := newPlatformNotifier(opts, cfg)
 	if err != nil {
-		n.events.Close()
 		return nil, err
 	}
-	n.p = p
-	return n, nil
+	return &Notifier{p: p}, nil
 }
 
 // Authorize asks the user to allow notifications, the first time only: later
 // calls report the stored decision without asking. It returns ErrDenied when
 // notifications are not allowed.
-func (n *Notifier) Authorize(ctx context.Context) error {
-	if err := n.check(); err != nil {
-		return err
-	}
-	return n.p.authorize(ctx)
-}
+func (n *Notifier) Authorize(ctx context.Context) error { return n.p.authorize(ctx) }
 
-// Send shows a notification and returns its ID.
-func (n *Notifier) Send(ctx context.Context, note Notification) (string, error) {
-	if err := n.check(); err != nil {
-		return "", err
+// Send shows a notification and returns its ID. platform options apply on
+// their platform and are ignored elsewhere.
+func (n *Notifier) Send(ctx context.Context, note Notification, platform ...SendOption) (string, error) {
+	var cfg sendConfig
+	for _, o := range platform {
+		if o.apply != nil {
+			o.apply(&cfg)
+		}
 	}
-	if note.ID == "" {
-		note.ID = newID()
-	}
-	return note.ID, n.p.send(ctx, note)
+	return n.p.send(ctx, note, cfg)
 }
 
 // Remove withdraws notifications by ID, shown or still pending.
-func (n *Notifier) Remove(ids ...string) error {
-	if err := n.check(); err != nil {
-		return err
-	}
-	if len(ids) == 0 {
-		return nil
-	}
-	n.p.remove(ids)
-	return nil
-}
+func (n *Notifier) Remove(ids ...string) error { return n.p.remove(ids) }
 
-// Close releases the notification center's delegate. Notifications already
-// shown stay; clicks on them are no longer reported. Close is idempotent.
-func (n *Notifier) Close() error {
-	n.mu.Lock()
-	if n.closed {
-		n.mu.Unlock()
-		return nil
-	}
-	n.closed = true
-	n.mu.Unlock()
-	n.p.close()
-	n.events.Close()
-	return nil
-}
-
-func (n *Notifier) check() error {
-	n.mu.Lock()
-	defer n.mu.Unlock()
-	if n.closed {
-		return ErrClosed
-	}
-	return nil
-}
-
-// SystemError is an error the platform's notification service reported.
-type SystemError struct {
-	Domain  string // macOS: the NSError domain, e.g. UNErrorDomain
-	Code    int
-	Message string
-}
-
-func (e *SystemError) Error() string {
-	return fmt.Sprintf("notify: %s (%s %d)", e.Message, e.Domain, e.Code)
-}
-
-// Is makes errors.Is(err, ErrDenied) hold for the service's own "not
-// allowed" error.
-func (e *SystemError) Is(target error) bool {
-	return target == ErrDenied && e.Domain == "UNErrorDomain" && e.Code == unErrorCodeNotificationsNotAllowed
-}
-
-// unErrorCodeNotificationsNotAllowed is UNErrorCodeNotificationsNotAllowed.
-const unErrorCodeNotificationsNotAllowed = 1
+// Close gives up the notification center. Notifications already shown stay;
+// clicks on them are no longer reported. Close is idempotent.
+func (n *Notifier) Close() error { return n.p.close() }

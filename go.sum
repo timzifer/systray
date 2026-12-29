@@ -2,7 +2,9 @@ github.com/ebitengine/purego v0.11.3 h1:OB+JLpdm7ioymhyA+6s5kbb/uOuYycAgL8NNTFc5
 github.com/ebitengine/purego v0.11.3/go.mod h1:DCHPP08djqhNSoTfImcnHYQRZmd0qhakvrozqaEYhGQ=
 github.com/godbus/dbus/v5 v5.2.4 h1:F2gUCy++NMIxGmo9J+z5le/+ZC8W1OgeR51P4i9ZB/U=
 github.com/godbus/dbus/v5 v5.2.4/go.mod h1:3AAv2+hPq5rdnr5txxxRwiGjPXamgoIHgz9FPBfOp3c=
-github.com/timzifer/appkit v0.1.0 h1:efuryxty42IAKYDKWbNXiTyPlx1oiOysR6DbXLsMa6k=
-github.com/timzifer/appkit v0.1.0/go.mod h1:6hfdR0MWiUVXrSa7euVckrivgMgjGBDer1VNiwXzn8M=
+github.com/timzifer/go-macapp v0.1.0 h1:iuv9XbSpRCXjhSD7mJsHkHXQCJISB2+kxpVQDg7unBA=
+github.com/timzifer/go-macapp v0.1.0/go.mod h1:RbnbhV6soexvDYIKqo1Eyc1HkBTBqWvjX9JERgFZik8=
+github.com/timzifer/go-objc v0.1.0 h1:lE5M2NaMzjjNJkguQx6hOqX/D5BQDSvjOQ4s4IWMhvg=
+github.com/timzifer/go-objc v0.1.0/go.mod h1:ovtsTs0zDHpwYAr3FPVzF+8bS/vQ+dznR0nZWBcuX7w=
 golang.org/x/sys v0.51.0 h1:GiQbI5SIsPK6ijvHbEJTccHfVpu1NeUOzk2I0ojkU/s=
 golang.org/x/sys v0.51.0/go.mod h1:hNLxWAXmnKAxqDtdwIYC4bM9oQPEecfsnNMuSxOs3og=
