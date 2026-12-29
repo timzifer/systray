@@ -9,8 +9,8 @@ import (
 
 	"github.com/ebitengine/purego/objc"
 
-	"github.com/timzifer/appkit/mainthread"
-	akobjc "github.com/timzifer/appkit/objc"
+	"github.com/timzifer/go-macapp/mainthread"
+	akobjc "github.com/timzifer/go-objc"
 
 	"github.com/timzifer/systray/internal/cocoa"
 )

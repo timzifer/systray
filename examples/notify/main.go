@@ -2,7 +2,7 @@
 // shows notifications for an application bundle, so build and wrap it:
 //
 //	go build -o build/notify-demo ./examples/notify
-//	go run github.com/timzifer/appkit/cmd/bundle@latest -id dev.timzifer.systray.notify -o ~/Applications/NotifyDemo.app build/notify-demo
+//	go run github.com/timzifer/go-macapp/cmd/bundle@latest -id dev.timzifer.systray.notify -o ~/Applications/NotifyDemo.app build/notify-demo
 //	~/Applications/NotifyDemo.app/Contents/MacOS/notify-demo
 //
 // Not /tmp: macOS may refuse to register a bundle there, and Authorize then
@@ -92,7 +92,7 @@ func app(ctx context.Context, quit func()) error {
 			{Label: "Remove \"status\"", OnClick: func() { _ = n.Remove("status") }},
 			{Label: "Send time-sensitive in 10 s", OnClick: func() {
 				// Breaks through a Focus only with the entitlement and a
-				// provisioning profile (appkit/cmd/bundle -profile); without,
+				// provisioning profile (macapp/cmd/bundle -profile); without,
 				// macOS delivers it as an ordinary notification.
 				time.AfterFunc(10*time.Second, func() {
 					send(notify.Notification{Title: "Time sensitive", Body: "Sent 10 s ago, maybe during a Focus."},

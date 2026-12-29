@@ -5,7 +5,7 @@ package notify
 import (
 	"testing"
 
-	appnotify "github.com/timzifer/appkit/notify"
+	appnotify "github.com/timzifer/go-macapp/notify"
 )
 
 func TestAppKitNote(t *testing.T) {

@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"time"
 
-	appnotify "github.com/timzifer/appkit/notify"
+	appnotify "github.com/timzifer/go-macapp/notify"
 
 	"github.com/timzifer/systray/notify"
 )

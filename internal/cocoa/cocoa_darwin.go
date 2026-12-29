@@ -3,8 +3,8 @@
 // Package cocoa is the part of AppKit only the tray needs: the generated
 // table of status item classes and selectors (zsymbols_darwin.go), its
 // verification, and the few CoreGraphics functions IconLayers draws with.
-// NSApp, menus, images, coordinates, main-thread dispatch and the run loop
-// come from github.com/timzifer/appkit.
+// NSApp, menus, images, main-thread dispatch and the run loop come from
+// github.com/timzifer/go-macapp.
 package cocoa
 
 import (

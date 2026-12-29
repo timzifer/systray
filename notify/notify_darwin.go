@@ -5,10 +5,10 @@ package notify
 import (
 	"context"
 
-	appnotify "github.com/timzifer/appkit/notify"
+	appnotify "github.com/timzifer/go-macapp/notify"
 )
 
-// Errors. On macOS they are appkit/notify's, so errors.Is works with either.
+// Errors. On macOS they are macapp/notify's, so errors.Is works with either.
 var (
 	// ErrUnsupported: the system lacks the UserNotifications API.
 	ErrUnsupported = appnotify.ErrUnsupported
@@ -30,21 +30,21 @@ var (
 // ErrDenied) holds for its "not allowed" error.
 type SystemError = appnotify.SystemError
 
-// AppKitOptions changes the options New passes to appkit/notify, after the
+// AppKitOptions changes the options New passes to macapp/notify, after the
 // portable ones are set: for categories, OnResponse and whatever else
-// appkit/notify offers. darwin only.
+// macapp/notify offers. darwin only.
 func AppKitOptions(fn func(*appnotify.Options)) Option {
 	return Option{apply: func(c *newConfig) { c.platform.appkit = append(c.platform.appkit, fn) }}
 }
 
-// AppKitNote changes the notification Send passes to appkit/notify, after
+// AppKitNote changes the notification Send passes to macapp/notify, after
 // the portable fields and MacOS are set: for a Category and whatever else
-// appkit/notify offers. darwin only.
+// macapp/notify offers. darwin only.
 func AppKitNote(fn func(*appnotify.Notification)) SendOption {
 	return SendOption{apply: func(c *sendConfig) { c.platform.appkit = append(c.platform.appkit, fn) }}
 }
 
-// AppKit returns the appkit/notify Notifier behind n, for SetCategories,
+// AppKit returns the macapp/notify Notifier behind n, for SetCategories,
 // Delivered and the like. darwin only.
 func (n *Notifier) AppKit() *appnotify.Notifier { return n.p.n }
 
@@ -78,7 +78,7 @@ func (p *platformNotifier) send(ctx context.Context, note Notification, cfg send
 	return p.n.Send(ctx, appKitNote(note, cfg))
 }
 
-// appKitNote is the appkit/notify notification for note and cfg.
+// appKitNote is the macapp/notify notification for note and cfg.
 func appKitNote(note Notification, cfg sendConfig) appnotify.Notification {
 	an := appnotify.Notification{ID: note.ID, Title: note.Title, Subtitle: note.Subtitle, Body: note.Body, Silent: note.Silent}
 	if m := cfg.macOS; m != nil {
@@ -93,7 +93,7 @@ func appKitNote(note Notification, cfg sendConfig) appnotify.Notification {
 }
 
 // appKitLevel maps a Level; an unknown one stays unknown, so that
-// appkit/notify's Send reports it.
+// macapp/notify's Send reports it.
 func appKitLevel(l Level) appnotify.Level {
 	switch l {
 	case LevelActive:

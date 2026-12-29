@@ -41,7 +41,7 @@ tried it.
 ## Conventions
 
 - No cgo, anywhere. macOS goes through purego and
-  [appkit](https://github.com/timzifer/appkit), Windows through
+  [go-macapp](https://github.com/timzifer/go-macapp), Windows through
   `x/sys/windows`.
 - No `init()` that locks threads or touches the platform.
 - Callbacks run on the tray's event goroutine, never on the UI thread. The UI
@@ -60,7 +60,7 @@ tried it.
 | `tray_darwin.go`, `layers_darwin.go`, `run_darwin.go` | macOS backend (`layers_darwin.go`: the draw-time image of `IconLayers`) |
 | `tray_windows.go` | Windows backend (own UI thread, `Shell_NotifyIcon` version 4) |
 | `tray_other.go`, `run_other.go` | placeholder for platforms without a backend |
-| `internal/cocoa` | status item bindings: `symbols.txt` → `zsymbols_darwin.go` (appkit's `cmd/objcgen`, `go generate ./...`); the CoreGraphics functions `IconLayers` draws with (`cg_darwin.go`) |
+| `internal/cocoa` | status item bindings: `symbols.txt` → `zsymbols_darwin.go` (go-objc's `cmd/objcgen`, `go generate ./...`); the CoreGraphics functions `IconLayers` draws with (`cg_darwin.go`) |
 | `internal/win32` | Win32 procedures (checked at startup), structures, icon and bitmap creation |
 | `internal/pixels` | image scaling and BGRA conversion for native icons |
 | `internal/eventq` | the per-tray queue that runs callbacks in order |
