@@ -1,8 +1,8 @@
-//go:build !darwin && !windows
+//go:build !darwin && !windows && !linux && !freebsd && !openbsd && !netbsd
 
 package systray
 
-// platformTray is a placeholder until the Linux backend lands.
+// platformTray is a placeholder on platforms without a tray backend.
 type platformTray struct{}
 
 func newPlatformTray(*Tray) (*platformTray, error) { return nil, ErrUnsupported }

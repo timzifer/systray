@@ -16,7 +16,9 @@ platforms know beyond a menu: where the icon is, where the click was.
 
 - **No cgo, on every platform.** macOS goes through
   [purego](https://github.com/ebitengine/purego), Windows through
-  `x/sys/windows`. Cross-compiling to darwin needs no C toolchain.
+  `x/sys/windows`, Linux and the BSDs through
+  [godbus](https://github.com/godbus/dbus). Cross-compiling to darwin needs no
+  C toolchain.
 - **Trays are values.** `systray.New` returns a `*Tray`; a process may hold
   several. No package globals, no `init()` side effects.
 - **Plays along with other toolkits.** It never takes over the process. On
@@ -35,7 +37,7 @@ platforms know beyond a menu: where the icon is, where the click was.
 |---|---|
 | macOS | ✅ `NSStatusItem` |
 | Windows | ✅ `Shell_NotifyIcon` (version 4) |
-| Linux, BSD | planned: StatusNotifierItem over D-Bus ([#7](https://github.com/timzifer/systray/pull/7)) |
+| Linux, BSD | ✅ StatusNotifierItem over D-Bus (GNOME needs the AppIndicator extension; not DragonFly) |
 
 Unsupported platforms build fine and return `ErrUnsupported` from `New`.
 

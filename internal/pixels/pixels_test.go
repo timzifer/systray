@@ -77,3 +77,10 @@ func TestFitKeepsAspect(t *testing.T) {
 		}
 	}
 }
+
+func TestARGBOrder(t *testing.T) {
+	img := solid(1, 1, color.NRGBA{R: 200, G: 100, B: 50, A: 128})
+	if got, want := ARGB(img, 1, 1), []byte{128, 200, 100, 50}; string(got) != string(want) {
+		t.Errorf("ARGB = %v, want %v", got, want)
+	}
+}

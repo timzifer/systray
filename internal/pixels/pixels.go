@@ -34,6 +34,18 @@ func BGRA(img image.Image, w, h int, premultiply bool) []byte {
 	return out
 }
 
+// ARGB returns img scaled to w×h as top-down rows of 4-byte A, R, G, B pixels
+// with straight alpha: ARGB32 in network byte order, the layout of a
+// StatusNotifierItem pixmap.
+func ARGB(img image.Image, w, h int) []byte {
+	bgra := BGRA(img, w, h, false)
+	for i := 0; i < len(bgra); i += 4 {
+		b, g, r, a := bgra[i], bgra[i+1], bgra[i+2], bgra[i+3]
+		bgra[i], bgra[i+1], bgra[i+2], bgra[i+3] = a, r, g, b
+	}
+	return bgra
+}
+
 func mul(c, a uint8) uint8 { return uint8((uint16(c)*uint16(a) + 127) / 255) }
 
 // Scale resizes img to w×h with bilinear filtering in premultiplied space,
