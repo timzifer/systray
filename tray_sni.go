@@ -113,7 +113,7 @@ func (p *platformTray) export(cfg Config) error {
 	if reply != dbus.RequestNameReplyPrimaryOwner {
 		return fmt.Errorf("bus name %s is taken", p.name)
 	}
-	p.menu, err = dbusmenu.Export(p.conn, menuPath, p.t.emit, cfg.OnMenuOpen)
+	p.menu, err = dbusmenu.Export(p.conn, menuPath, p.t.emit, cfg.OnMenuOpen, cfg.OnMenuClose)
 	if err != nil {
 		return err
 	}

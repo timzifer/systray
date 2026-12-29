@@ -39,6 +39,7 @@ type Menu struct {
 	path     dbus.ObjectPath
 	dispatch func(func())
 	onOpen   func()
+	onClose  func()
 
 	mu       sync.Mutex
 	revision uint32
@@ -54,10 +55,10 @@ type node struct {
 	onClick  func()
 }
 
-// Export serves an empty menu at path. Click and open callbacks are handed
+// Export serves an empty menu at path. Click, open and close callbacks are handed
 // to dispatch, never run on a D-Bus goroutine.
-func Export(conn *dbus.Conn, path dbus.ObjectPath, dispatch func(func()), onOpen func()) (*Menu, error) {
-	m := &Menu{conn: conn, path: path, dispatch: dispatch, onOpen: onOpen, revision: 1}
+func Export(conn *dbus.Conn, path dbus.ObjectPath, dispatch func(func()), onOpen, onClose func()) (*Menu, error) {
+	m := &Menu{conn: conn, path: path, dispatch: dispatch, onOpen: onOpen, onClose: onClose, revision: 1}
 	m.nodes = map[int32]*node{0: m.build(nil)}
 	if err := conn.Export(server{m}, path, Interface); err != nil {
 		return nil, err
@@ -282,5 +283,7 @@ func (m *Menu) event(id int32, eventID string) {
 		m.clicked(id)
 	case eventID == "opened" && id == 0:
 		m.opened()
+	case eventID == "closed" && id == 0 && m.onClose != nil:
+		m.dispatch(m.onClose)
 	}
 }

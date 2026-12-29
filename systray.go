@@ -50,7 +50,8 @@ type Config struct {
 	// OnMenuOpen runs each time the menu is about to open.
 	OnMenuOpen func()
 	// OnMenuClose runs each time the menu has closed, after the handler of
-	// a chosen item has been queued.
+	// a chosen item has been queued. On Linux the host reports both, in the
+	// order it likes, and a host may not report the closing at all.
 	OnMenuClose func()
 }
 
@@ -156,7 +157,9 @@ func (t *Tray) SetTooltip(tooltip string) error {
 // enabled flags changed) shows the change at once, and its clicks run the new
 // handlers. Otherwise, and on Windows always, the open menu stays as it is
 // and keeps working, and the new one takes its place once it has closed; when
-// SetMenu is called several times meanwhile, the last call wins.
+// SetMenu is called several times meanwhile, the last call wins. On Linux the
+// host draws the menu and decides when it shows the new one; until then a
+// click on an entry of the old one does nothing.
 func (t *Tray) SetMenu(items []MenuItem) error {
 	items = cloneItems(items)
 	return t.update(func(c *Config) { c.Menu = items }, (*platformTray).setMenu)

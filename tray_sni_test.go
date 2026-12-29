@@ -131,6 +131,7 @@ func TestSNIItem(t *testing.T) {
 	clicks := make(chan ClickEvent, 4)
 	items := make(chan string, 4)
 	opened := make(chan struct{}, 4)
+	closed := make(chan struct{}, 4)
 	tray, err := New(Config{
 		Icon:    testIcon(t),
 		Tooltip: "hello",
@@ -140,8 +141,9 @@ func TestSNIItem(t *testing.T) {
 			{Label: "More", Submenu: []MenuItem{{Label: "Deep", Checked: true, OnClick: func() { items <- "deep" }}}},
 			{Label: "Off", Disabled: true},
 		},
-		OnClick:    func(ev ClickEvent) { clicks <- ev },
-		OnMenuOpen: func() { opened <- struct{}{} },
+		OnClick:     func(ev ClickEvent) { clicks <- ev },
+		OnMenuOpen:  func() { opened <- struct{}{} },
+		OnMenuClose: func() { closed <- struct{}{} },
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -269,6 +271,21 @@ func TestSNIItem(t *testing.T) {
 		select {
 		case <-opened:
 			t.Error("OnMenuOpen ran twice for one opening")
+		case <-time.After(100 * time.Millisecond):
+		}
+	})
+
+	t.Run("OnMenuClose", func(t *testing.T) {
+		// A submenu that closes is not the menu.
+		for _, id := range []int32{layout.ID + 1, 0} {
+			if err := menu.Call(dbusmenu.Interface+".Event", 0, id, "closed", dbus.MakeVariant(""), uint32(0)).Err; err != nil {
+				t.Fatal(err)
+			}
+		}
+		recv(t, closed, "OnMenuClose")
+		select {
+		case <-closed:
+			t.Error("OnMenuClose ran for a submenu")
 		case <-time.After(100 * time.Millisecond):
 		}
 	})
