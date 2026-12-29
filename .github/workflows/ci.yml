@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 # GitHub-hosted runners (free for public repositories). Tests run on Linux and on macOS: TestBind
-# (internal/cocoa, internal/unotify) checks the symbols.txt tables against the frameworks and needs a Mac
+# (internal/cocoa) checks the symbols.txt table against the framework and needs a Mac
 # with a window server. Every other target is cross-compiled.
 jobs:
   # "test (macos)" runs on Intel and is a required check. Apple silicon runners are often not to be had: GitHub

@@ -23,16 +23,16 @@ platforms know beyond a menu: where the icon is, where the click was.
 - **Callbacks off the UI thread.** Handlers run one at a time on a goroutine
   of the tray's, so a slow handler cannot freeze the menu bar.
 - **More than a menu.** Click position, icon bounds (to anchor a popover next
-  to the icon), menu open/close hooks, menus you can update while they are
-  open, and notifications.
+  to the icon), menu open/close hooks, and menus you can update while they are
+  open.
 
 > **Status: early.** The API may change until v1.
 
-| Platform | Tray | Notifications |
-|---|---|---|
-| macOS | ✅ `NSStatusItem` | ✅ `UNUserNotificationCenter` (needs an app bundle) |
-| Windows | ✅ `Shell_NotifyIcon` (version 4) | — |
-| Linux, BSD | planned: StatusNotifierItem over D-Bus ([#7](https://github.com/timzifer/systray/pull/7)) | — |
+| Platform | |
+|---|---|
+| macOS | ✅ `NSStatusItem` |
+| Windows | ✅ `Shell_NotifyIcon` (version 4) |
+| Linux, BSD | planned: StatusNotifierItem over D-Bus ([#7](https://github.com/timzifer/systray/pull/7)) |
 
 Unsupported platforms build fine and return `ErrUnsupported` from `New`.
 
@@ -136,71 +136,10 @@ the icon. `Tray.Bounds` asks for the rectangle at any time.
 
 ## Notifications
 
-```go
-n, err := notify.New(notify.Options{OnClick: func(id string) { ... }})
-// macOS: notify.ErrNoBundle unless the process runs from an .app
-err = n.Authorize(ctx)          // asks once
-id, err := n.Send(ctx, notify.Notification{Title: "Done", Body: "Build finished"})
-```
-
-The API is the same on every platform and kept small. What only one
-platform knows goes in an option, which the other platforms ignore, so no
-build tags are needed:
-
-```go
-n.Send(ctx, note, notify.MacOS(notify.MacOSNote{
-    Level:  notify.LevelTimeSensitive, // breaks through a Focus (needs an entitlement, see below)
-    Thread: "approvals",
-}))
-```
-
-On macOS, notify is a thin layer over
-[`macapp/notify`](https://github.com/timzifer/go-macapp/tree/main/notify), which
-owns the notification center. For what goes beyond the portable API
-(categories, actions, text input, responses, `Delivered`), darwin builds
-reach through to it:
-
-```go
-//go:build darwin
-
-n, err := notify.New(opts, notify.AppKitOptions(func(o *appnotify.Options) {
-    o.Categories = []appnotify.Category{{ID: "request", Actions: []appnotify.Action{
-        {ID: "approve", Title: "Approve", Icon: "checkmark"},
-        {ID: "deny", Title: "Deny", Options: appnotify.Destructive},
-    }}}
-    o.OnResponse = func(r appnotify.Response) { ... }
-}))
-id, err := n.Send(ctx, note, notify.AppKitNote(func(x *appnotify.Notification) { x.Category = "request" }))
-ids, err := n.AppKit().Delivered(ctx)
-```
-
-A program that is macOS only can use `macapp/notify` directly.
-
-`LevelTimeSensitive` needs the entitlement
-`com.apple.developer.usernotifications.time-sensitive`, and that needs a
-provisioning profile: signed ad hoc with it, macOS kills the program at
-launch. `macapp/cmd/bundle -sign IDENTITY -entitlements FILE -profile FILE`
-signs a bundle accordingly. Without the entitlement the notification arrives
-as an ordinary one.
-
-macOS only delivers notifications to application bundles. For development,
-[`macapp/cmd/bundle`](https://github.com/timzifer/go-macapp/tree/main/cmd/bundle) wraps a binary into a minimal `.app` (see
-[`examples/notify`](examples/notify/main.go)):
-
-```sh
-go build -o build/notify-demo ./examples/notify
-go run github.com/timzifer/go-macapp/cmd/bundle@latest -id dev.example.notify -o ~/Applications/NotifyDemo.app build/notify-demo
-~/Applications/NotifyDemo.app/Contents/MacOS/notify-demo
-```
-
-Notifications and system dialogs (Touch ID prompts, privacy requests) show
-the bundle's icon. `-icon` takes an `.icns` file, or a square PNG of at least
-512x512 (1024x1024 for the largest Retina size) that bundle converts itself:
-
-```sh
-go run github.com/timzifer/go-macapp/cmd/bundle@latest -id dev.example.notify -o ~/Applications/NotifyDemo.app \
-    -icon assets/icon-1024.png build/notify-demo
-```
+systray shows the icon; notifications are the business of
+[keryx](https://github.com/timzifer/keryx), which goes well with it. Up to
+v0.8.0 it was the package `notify` here: to move, change the import path and
+`notify.` to `keryx.`.
 
 ## Background jobs (macOS)
 
