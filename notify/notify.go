@@ -13,10 +13,10 @@
 //
 // # Platforms
 //
-// On macOS it is a thin layer over github.com/timzifer/appkit/notify, which
+// On macOS it is a thin layer over github.com/timzifer/go-macapp/notify, which
 // owns the notification center: notifications need an application bundle
 // with a bundle identifier (New reports ErrNoBundle for a bare binary);
-// github.com/timzifer/appkit/cmd/bundle wraps a binary into a minimal .app
+// github.com/timzifer/go-macapp/cmd/bundle wraps a binary into a minimal .app
 // for development. The user has to allow notifications once; Authorize asks.
 //
 // Other platforms return ErrUnsupported for now.
@@ -29,10 +29,10 @@
 //
 //	n.Send(ctx, note, notify.MacOS(notify.MacOSNote{Level: notify.LevelTimeSensitive, Thread: "approvals"}))
 //
-// For everything appkit/notify offers (categories, actions, text input,
+// For everything macapp/notify offers (categories, actions, text input,
 // responses, Delivered), darwin builds also have AppKitOptions, AppKitNote
 // and Notifier.AppKit; code that uses them needs a darwin build tag. A
-// program that is macOS only can as well use appkit/notify directly.
+// program that is macOS only can as well use macapp/notify directly.
 package notify
 
 import (
@@ -113,7 +113,7 @@ const (
 	LevelPassive
 	// LevelTimeSensitive breaks through a Focus. On macOS it needs the
 	// entitlement com.apple.developer.usernotifications.time-sensitive and
-	// a provisioning profile; see github.com/timzifer/appkit/notify.
+	// a provisioning profile; see github.com/timzifer/go-macapp/notify.
 	// Without the entitlement it is delivered as LevelActive.
 	LevelTimeSensitive
 )

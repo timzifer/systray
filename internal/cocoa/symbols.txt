@@ -1,11 +1,11 @@
 # Objective-C messages the tray sends, one per line: <Class> <+|-><selector>
-# '+' is a class method, '-' an instance method. appkit's cmd/objcgen turns
+# '+' is a class method, '-' an instance method. go-objc's cmd/objcgen turns
 # this list into zsymbols_darwin.go; Bind() verifies every line against the
 # running system before the first message goes out. A selector that is not
 # listed here has no Sel* variable and does not compile.
 #
-# Only what is specific to the status item lives here: menus, images,
-# coordinates and the main loop come from github.com/timzifer/appkit.
+# Only what is specific to the status item lives here: menus, images
+# and the main loop come from github.com/timzifer/go-macapp.
 #
 # Regenerate after editing: go generate ./internal/cocoa
 
@@ -16,10 +16,15 @@ NSObject -release
 
 NSApplication -currentEvent
 
+NSEvent +mouseLocation
 NSEvent -type
 NSEvent -modifierFlags
 
 NSWindow -frame
+
+NSScreen +screens
+NSScreen -frame
+NSArray -firstObject
 
 NSStatusBar +systemStatusBar
 NSStatusBar -statusItemWithLength:

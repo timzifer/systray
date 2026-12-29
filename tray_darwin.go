@@ -10,12 +10,11 @@ import (
 
 	"github.com/ebitengine/purego/objc"
 
-	"github.com/timzifer/appkit/app"
-	"github.com/timzifer/appkit/image"
-	"github.com/timzifer/appkit/mainthread"
-	"github.com/timzifer/appkit/menu"
-	akobjc "github.com/timzifer/appkit/objc"
-	"github.com/timzifer/appkit/screen"
+	"github.com/timzifer/go-macapp/app"
+	"github.com/timzifer/go-macapp/image"
+	"github.com/timzifer/go-macapp/mainthread"
+	"github.com/timzifer/go-macapp/menu"
+	akobjc "github.com/timzifer/go-objc"
 
 	"github.com/timzifer/systray/internal/cocoa"
 )
@@ -278,7 +277,8 @@ func (p *platformTray) buttonClicked() {
 			secondary = typ == nsEventTypeRightMouseUp || mods&nsEventModifierFlagControl != 0
 		}
 	}
-	click := ClickEvent{Button: ButtonPrimary, Position: Point(screen.MouseLocation()), Bounds: p.iconBounds()}
+	mouse := cocoa.MouseLocation()
+	click := ClickEvent{Button: ButtonPrimary, Position: Point{X: mouse.X, Y: mouse.Y}, Bounds: p.iconBounds()}
 	handler := p.onClick
 	if secondary {
 		click.Button = ButtonSecondary
@@ -308,8 +308,8 @@ func (p *platformTray) iconBounds() Rect {
 	if win == 0 {
 		return Rect{}
 	}
-	f := objc.Send[cocoa.Rect](win, cocoa.SelFrame)
-	return Rect(screen.FromAppKit(f.Origin.X, f.Origin.Y, f.Size.Width, f.Size.Height))
+	r := cocoa.FromAppKit(objc.Send[cocoa.Rect](win, cocoa.SelFrame))
+	return Rect{X: r.Origin.X, Y: r.Origin.Y, Width: r.Size.Width, Height: r.Size.Height}
 }
 
 // nsImage converts an Icon; the zero Icon gives the zero image.
@@ -321,7 +321,7 @@ func nsImage(icon Icon) image.Image {
 	return img
 }
 
-// menuItems converts the platform-neutral menu tree into appkit's.
+// menuItems converts the platform-neutral menu tree into go-macapp's.
 func menuItems(items []MenuItem) []menu.Item {
 	out := make([]menu.Item, 0, len(items))
 	for _, it := range items {

@@ -13,7 +13,7 @@ var (
 	ErrUnsupported = errors.New("notify: not supported on this platform yet")
 	// ErrNoBundle is returned by New on macOS when the process does not run
 	// from an application bundle with a bundle identifier.
-	ErrNoBundle = errors.New("notify: macOS notifications need an application bundle with a bundle identifier (see github.com/timzifer/appkit/cmd/bundle)")
+	ErrNoBundle = errors.New("notify: macOS notifications need an application bundle with a bundle identifier (see github.com/timzifer/go-macapp/cmd/bundle)")
 	// ErrDenied is returned by Authorize when notifications are not allowed.
 	ErrDenied = errors.New("notify: notifications are not allowed for this application")
 	// ErrInUse is returned by New while another Notifier is open.

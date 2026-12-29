@@ -42,7 +42,7 @@ before v1.
 3. No `init` side effects, no event loop unless asked for one (`Run`).
 4. Never touch the application delegate, never call `sharedApplication`:
    on macOS `NSApp`, its delegate and the loop belong to
-   [appkit](https://github.com/timzifer/appkit), which `Run` delegates to.
+   [go-macapp](https://github.com/timzifer/go-macapp), which `Run` delegates to.
 5. Callbacks run on a goroutine owned by the tray, never on the UI thread;
    a slow handler cannot freeze the menu bar.
 6. Extras: click position and icon bounds (to anchor a popover/window next to
@@ -69,9 +69,9 @@ Consequences:
 - **Windows:** the package starts its own goroutine, `LockOSThread`s it,
   creates a message-only window and runs `GetMessage` there. Invisible to the host.
 - **Linux/BSD:** plain goroutines on the session bus connection.
-- **macOS:** all AppKit work goes through appkit's `mainthread.Do` (the main
+- **macOS:** all AppKit work goes through go-macapp's `mainthread.Do` (the main
   dispatch queue; inline when already on the main thread).
-  [appkit](https://github.com/timzifer/appkit) (split out of this repository,
+  [go-macapp](https://github.com/timzifer/go-macapp) (split out of this repository,
   [#5](https://github.com/timzifer/systray/issues/5)) is the one place in
   the process that creates `NSApp` and decides who drives the loop.
   Work only makes progress while somebody runs the main run loop:
@@ -150,10 +150,10 @@ pieces move:
   (darwin only) and keep our own discipline on top.
 - **Our symbol list** is `internal/cocoa/symbols.txt`: one line per
   `Class ±selector` we send that is specific to the status item; menus
-  (`appkit/menu`), images (`appkit/image`) and coordinates (`appkit/screen`)
-  come from appkit, with its own list. appkit's `cmd/objcgen` turns it into
+  (`macapp/menu`) and images (`macapp/image`) come from go-macapp, with its own
+  list. go-objc's `cmd/objcgen` turns it into
   typed `Cls*`/`Sel*` variables plus a check table (`zsymbols_darwin.go`),
-  resolved by `appkit/objc.Table.Resolve`. `cocoa.Bind()` loads
+  resolved by `go-objc`'s `Table.Resolve`. `cocoa.Bind()` loads
   AppKit, resolves every class and selector, and verifies each pair with
   `respondsToSelector:`/`instancesRespondToSelector:` before the first message
   is sent — the counterpart to gomium's slot-count check. A selector that is
@@ -168,10 +168,10 @@ needs no FFI at all.
 **macOS** (done). `NSStatusBar systemStatusBar` → `statusItemWithLength:`. One
 runtime-registered target class (`TSYTrayTarget`) receives the button's
 actions; the instance → `*Tray` mapping is a Go map. The menu is an
-`appkit/menu.Menu` whose clicks go through the tray's event queue.
+`macapp/menu.Menu` whose clicks go through the tray's event queue.
 Secondary click with `OnClick` set: assign `statusItem.menu`, `performClick:`,
 unassign. Bounds: `button.window.frame`, flipped against the primary screen.
-Images: `appkit/image`, height 18pt (16pt in menus), template flag.
+Images: `macapp/image`, height 18pt (16pt in menus), template flag.
 
 **Windows** (done). `Shell_NotifyIconW` with `NOTIFYICON_VERSION_4` (`NIN_SELECT`,
 `NIN_KEYSELECT`, `WM_CONTEXTMENU` with coordinates in `wParam`),
@@ -212,13 +212,13 @@ GNOME shows SNI only with the AppIndicator extension — documented, not fixed.
    block. Elsewhere, and in menu items, the layers are composed once.
 6. Notifications in `systray/notify` (macOS done): a portable facade.
    The macOS implementation lives in
-   [`appkit/notify`](https://github.com/timzifer/appkit/tree/main/notify)
+   [`macapp/notify`](https://github.com/timzifer/go-macapp/tree/main/notify)
    (timzifer/appkit#21), because the notification center's delegate is a
    process-wide resource and the bundle and signing requirements live in
-   appkit already. systray keeps a small common API (title, subtitle,
+   go-macapp already. systray keeps a small common API (title, subtitle,
    body, silent, click) plus platform options: portable option types such
    as `MacOS(MacOSNote{Level, RelevanceScore, Thread})`, ignored on other
-   platforms, and darwin-only pass-throughs to appkit (`AppKitOptions`,
+   platforms, and darwin-only pass-throughs to go-macapp (`AppKitOptions`,
    `AppKitNote`, `Notifier.AppKit`). Later: Windows (toast via WinRT, or
    the tray's balloon `NIF_INFO`), `org.freedesktop.Notifications`, each
    with its own option type.
@@ -245,7 +245,7 @@ Open: Fyne imports `fyne.io/systray` by path, so a Fyne app switches with a
 - Keyboard shortcuts in menus (macOS `keyEquivalent`, Windows `\t` text only,
   dbusmenu `shortcut`).
 - Whether `Run` needs options (activation policy for a tray app that also
-  shows a Dock icon). Until then: `appkit/app.ShowInDock` at run time.
+  shows a Dock icon). Until then: `macapp/app.ShowInDock` at run time.
 
 ## Testing
 

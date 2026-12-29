@@ -5,11 +5,11 @@ package systray
 import (
 	"context"
 
-	"github.com/timzifer/appkit/app"
-	"github.com/timzifer/appkit/mainthread"
+	"github.com/timzifer/go-macapp/app"
+	"github.com/timzifer/go-macapp/mainthread"
 )
 
-// runLoop hands the main thread to appkit, the one place in the process
+// runLoop hands the main thread to go-macapp, the one place in the process
 // that creates NSApp and drives its loop. A tray application has no Dock
 // icon and no main menu: the activation policy is Accessory.
 func runLoop(ctx context.Context, fn func(context.Context) error) error {

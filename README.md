@@ -18,7 +18,7 @@ platforms know beyond a menu: where the icon is, where the click was.
   several. No package globals, no `init()` side effects.
 - **Plays along with other toolkits.** It never takes over the process. On
   macOS the one `NSApp` and its run loop belong to
-  [appkit](https://github.com/timzifer/appkit), which systray shares with
+  [go-macapp](https://github.com/timzifer/go-macapp), which systray shares with
   Fyne, [gomium](https://github.com/timzifer/gomium) or any Cocoa host.
 - **Callbacks off the UI thread.** Handlers run one at a time on a goroutine
   of the tray's, so a slow handler cannot freeze the menu bar.
@@ -86,7 +86,7 @@ CGO_ENABLED=0 go run ./examples/minimal
 
 Programs that already run a UI loop (Fyne, a gomium host, any Cocoa
 application) skip `Run` and call `systray.New` directly. On macOS the loop
-belongs to appkit, which creates `NSApp` and decides who drives the main
+belongs to go-macapp, which creates `NSApp` and decides who drives the main
 thread, so systray, gomium and other libraries in one process share a single
 loop instead of competing for it. When nobody runs the loop, `New` returns
 `ErrNoMainLoop` instead of hanging.
@@ -155,7 +155,7 @@ n.Send(ctx, note, notify.MacOS(notify.MacOSNote{
 ```
 
 On macOS, notify is a thin layer over
-[`appkit/notify`](https://github.com/timzifer/appkit/tree/main/notify), which
+[`macapp/notify`](https://github.com/timzifer/go-macapp/tree/main/notify), which
 owns the notification center. For what goes beyond the portable API
 (categories, actions, text input, responses, `Delivered`), darwin builds
 reach through to it:
@@ -174,22 +174,22 @@ id, err := n.Send(ctx, note, notify.AppKitNote(func(x *appnotify.Notification) {
 ids, err := n.AppKit().Delivered(ctx)
 ```
 
-A program that is macOS only can use `appkit/notify` directly.
+A program that is macOS only can use `macapp/notify` directly.
 
 `LevelTimeSensitive` needs the entitlement
 `com.apple.developer.usernotifications.time-sensitive`, and that needs a
 provisioning profile: signed ad hoc with it, macOS kills the program at
-launch. `appkit/cmd/bundle -sign IDENTITY -entitlements FILE -profile FILE`
+launch. `macapp/cmd/bundle -sign IDENTITY -entitlements FILE -profile FILE`
 signs a bundle accordingly. Without the entitlement the notification arrives
 as an ordinary one.
 
 macOS only delivers notifications to application bundles. For development,
-[`appkit/cmd/bundle`](https://github.com/timzifer/appkit/tree/main/cmd/bundle) wraps a binary into a minimal `.app` (see
+[`macapp/cmd/bundle`](https://github.com/timzifer/go-macapp/tree/main/cmd/bundle) wraps a binary into a minimal `.app` (see
 [`examples/notify`](examples/notify/main.go)):
 
 ```sh
 go build -o build/notify-demo ./examples/notify
-go run github.com/timzifer/appkit/cmd/bundle@latest -id dev.example.notify -o ~/Applications/NotifyDemo.app build/notify-demo
+go run github.com/timzifer/go-macapp/cmd/bundle@latest -id dev.example.notify -o ~/Applications/NotifyDemo.app build/notify-demo
 ~/Applications/NotifyDemo.app/Contents/MacOS/notify-demo
 ```
 
@@ -198,7 +198,7 @@ the bundle's icon. `-icon` takes an `.icns` file, or a square PNG of at least
 512x512 (1024x1024 for the largest Retina size) that bundle converts itself:
 
 ```sh
-go run github.com/timzifer/appkit/cmd/bundle@latest -id dev.example.notify -o ~/Applications/NotifyDemo.app \
+go run github.com/timzifer/go-macapp/cmd/bundle@latest -id dev.example.notify -o ~/Applications/NotifyDemo.app \
     -icon assets/icon-1024.png build/notify-demo
 ```
 
@@ -207,7 +207,7 @@ go run github.com/timzifer/appkit/cmd/bundle@latest -id dev.example.notify -o ~/
 A tray that shows the state of a job (a backup, a sync) should not run the
 job itself: the job has to run while the tray is not running. Ship it as a
 LaunchAgent inside the `.app` and let the tray register it with
-[`appkit/login`](https://github.com/timzifer/appkit/tree/main/login):
+[`macapp/login`](https://github.com/timzifer/go-macapp/tree/main/login):
 
 ```go
 agent := login.Agent("dev.example.backup.agent.plist") // Contents/Library/LaunchAgents
@@ -217,7 +217,7 @@ if st, _ := agent.Status(); st == login.RequiresApproval {
 }
 ```
 
-For development, [`appkit/cmd/bundle`](https://github.com/timzifer/appkit/tree/main/cmd/bundle) `-agent PLIST` copies the plist into the
+For development, [`macapp/cmd/bundle`](https://github.com/timzifer/go-macapp/tree/main/cmd/bundle) `-agent PLIST` copies the plist into the
 bundle and checks that its `BundleProgram` names an executable passed after
 the main one.
 
@@ -230,4 +230,4 @@ the main one.
 
 ## License
 
-BSD 3-Clause, see [LICENSE](LICENSE).
+[MIT](LICENSE)
