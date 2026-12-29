@@ -7,8 +7,8 @@ first so we can agree on the API before you write the code.
 
 - The Go version named in [go.mod](go.mod).
 - For macOS changes, a Mac with a logged-in session: `TestBind` in
-  `internal/cocoa` and `internal/unotify` checks the `symbols.txt` tables
-  against the installed frameworks.
+  `internal/cocoa` checks the `symbols.txt` table
+  against the installed framework.
 - For Windows changes, a Windows machine to try `examples/minimal` by hand.
 
 ## Before you open a pull request
@@ -67,7 +67,4 @@ tried it.
 | `internal/dbusmenu` | com.canonical.dbusmenu server for the SNI menu |
 | `internal/dbustest` | minimal in-process D-Bus bus for the SNI tests |
 | `internal/eventq` | the per-tray queue that runs callbacks in order |
-| `notify` | notifications (macOS: `UNUserNotificationCenter`, needs an app bundle) |
-| `internal/unotify` | UserNotifications bindings, same scheme as `internal/cocoa` |
 | `examples/minimal` | tray-only example |
-| `examples/notify` | tray whose menu sends notifications |
