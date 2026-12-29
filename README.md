@@ -4,8 +4,11 @@
   <img src="docs/images/gopher.png" alt="systray gopher" width="200">
 </p>
 
-[![Go Reference](https://pkg.go.dev/badge/github.com/timzifer/systray.svg)](https://pkg.go.dev/github.com/timzifer/systray)
 [![CI](https://github.com/timzifer/systray/actions/workflows/ci.yml/badge.svg)](https://github.com/timzifer/systray/actions/workflows/ci.yml)
+[![Go Reference](https://pkg.go.dev/badge/github.com/timzifer/systray.svg)](https://pkg.go.dev/github.com/timzifer/systray)
+[![Release](https://img.shields.io/github/v/release/timzifer/systray?sort=semver)](https://github.com/timzifer/systray/releases)
+[![Go version](https://img.shields.io/github/go-mod/go-version/timzifer/systray)](go.mod)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 A small system tray package for Go that builds with `CGO_ENABLED=0`, lives
 next to other toolkits instead of owning the process, and hands out what the
@@ -159,6 +162,18 @@ if st, _ := agent.Status(); st == login.RequiresApproval {
 For development, [`macapp/cmd/bundle`](https://github.com/timzifer/go-macapp/tree/main/cmd/bundle) `-agent PLIST` copies the plist into the
 bundle and checks that its `BundleProgram` names an executable passed after
 the main one.
+
+## Related modules
+
+Small modules for desktop programs in Go. Each can be used on its own, builds without cgo and is under MIT.
+
+| Module | What |
+|---|---|
+| [keryx](https://github.com/timzifer/keryx) | Desktop notifications |
+| [argos](https://github.com/timzifer/argos) | Sleep, wake, display, lock and screen saver events on macOS, Windows and Linux |
+| [go-macapp](https://github.com/timzifer/go-macapp) | Your program as macOS sees it: `NSApp`, main loop, menus, bundle, start at login |
+| [go-mactrust](https://github.com/timzifer/go-mactrust) | Secure Enclave, keychain, socket peers and code signatures on macOS |
+| [go-objc](https://github.com/timzifer/go-objc) | The Objective-C runtime: checked binding tables, classes made in Go |
 
 ## Documentation
 

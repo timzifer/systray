@@ -1,0 +1,34 @@
+name: apple silicon
+
+# The tests of ci.yml on Apple silicon. Such runners are often not to be had: GitHub then cancels the job after a
+# while and marks the whole run as failed. So it is a workflow of its own and not a required check.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: test (apple silicon, optional)
+    runs-on: macos-latest
+    # The timeout also counts the wait for a runner.
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: gofmt
+        run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
+      - name: go mod tidy is clean
+        run: go mod tidy -diff
+      - name: generated files are up to date
+        run: go generate ./... && git diff --exit-code
+      - run: go vet ./...
+      - run: go test -race -count=1 ./...
+        env:
+          CGO_ENABLED: "1" # the race detector needs cgo; the library itself does not
