@@ -95,7 +95,7 @@ What exists today; `OnScroll` and `SetAttention` are planned (see *Extras*).
 
 ```go
 tray, err := systray.New(systray.Config{
-    Icon:    systray.IconPNG(png).Template(), // Template: macOS only
+    Icon:    systray.IconPNG(png).Template(), // Template: tinted on macOS and Windows
     Tooltip: "Backup",
     Menu: []systray.MenuItem{
         {Label: "Open", OnClick: open},
@@ -199,7 +199,7 @@ GNOME shows SNI only with the AppIndicator extension — documented, not fixed.
 4. Attention state (`SetAttention(bool)`): SNI `NeedsAttention`; macOS swaps
    to an alternate image; Windows swaps the icon.
 5. Icons from `image.Image` (done), several sizes, light/dark variants.
-   Colored badges on a template icon (done: macOS, [#19](https://github.com/timzifer/systray/issues/19)):
+   Colored badges on a template icon (done: macOS, Windows, [#19](https://github.com/timzifer/systray/issues/19)):
    `IconLayers(template, overlay)`. A template image cannot carry color, and
    the menu bar's appearance is not the system theme (light mode over a dark
    wallpaper gives a dark menu bar), so the icon is tinted at draw time: an
@@ -208,7 +208,10 @@ GNOME shows SNI only with the AppIndicator extension — documented, not fixed.
    (`CGContextClipToMask`), fills with `labelColor` as the current drawing
    appearance resolves it, and draws the overlay. Both layers become
    `CGImage`s once per icon; a cleanup releases them when AppKit drops the
-   block. Elsewhere, and in menu items, the layers are composed once.
+   block. Windows has no tinting: the icon is made black or white from the
+   user's setting for the taskbar (`SystemUsesLightTheme`), and anew when
+   `WM_SETTINGCHANGE` says that something changed. Elsewhere, and in menu
+   items, the layers are composed once.
 6. Notifications: not here. The package `notify` became the module
    [keryx](https://github.com/timzifer/keryx) after v0.8.0. Neither module
    knows the other.

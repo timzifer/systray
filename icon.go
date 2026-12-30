@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"image"
+	"image/color"
 	"image/draw"
 	"image/png"
 )
@@ -50,6 +51,9 @@ func IconImage(img image.Image) (Icon, error) {
 // the menu bar has at that moment (light, dark, dark over a dark wallpaper),
 // then the overlay is drawn. The app needs no appearance detection.
 //
+// On Windows the template layer is black on a light taskbar and white on a
+// dark one, and changes with it.
+//
 // Everywhere else, and in menu items, the icon is composed once: the
 // template layer as it is, the overlay on top. Template has no effect on a
 // layered icon.
@@ -88,15 +92,40 @@ func IconLayers(template, overlay image.Image) (Icon, error) {
 	return Icon{png: buf.Bytes(), layers: l}, nil
 }
 
-// Template marks the icon as a template image on macOS: only its alpha
-// channel counts, and the menu bar tints it for light, dark and highlighted
-// states. Other platforms show the icon as it is. It has no effect on an
-// icon from IconLayers.
+// Template marks the icon as a template image: only its alpha channel
+// counts. On macOS the menu bar tints it for light, dark and highlighted
+// states; in the notification area of Windows it is black on a light taskbar
+// and white on a dark one. Other platforms, and menus on Windows, show the
+// icon as it is. It has no effect on an icon from IconLayers.
 func (i Icon) Template() Icon {
 	if i.layers == nil {
 		i.template = true
 	}
 	return i
+}
+
+// tinted is img, the image of the icon, for a light or a dark bar: a
+// template image, or a template layer, becomes black or white.
+func (i Icon) tinted(img image.Image, light bool) image.Image {
+	if !i.template && i.layers == nil {
+		return img
+	}
+	ink := color.White
+	if light {
+		ink = color.Black
+	}
+	b := img.Bounds()
+	out := image.NewRGBA(image.Rect(0, 0, b.Dx(), b.Dy()))
+	if l := i.layers; l != nil {
+		mask := &image.Alpha{Pix: l.mask, Stride: l.w, Rect: out.Rect}
+		draw.DrawMask(out, out.Rect, image.NewUniform(ink), image.Point{}, mask, image.Point{}, draw.Src)
+		if l.overlay != nil {
+			draw.Draw(out, out.Rect, &image.RGBA{Pix: l.overlay, Stride: 4 * l.w, Rect: out.Rect}, image.Point{}, draw.Over)
+		}
+		return out
+	}
+	draw.DrawMask(out, out.Rect, image.NewUniform(ink), image.Point{}, img, b.Min, draw.Src)
+	return out
 }
 
 // IsZero reports whether the icon is empty.

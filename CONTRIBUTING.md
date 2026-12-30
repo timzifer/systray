@@ -34,8 +34,9 @@ for t in darwin/arm64 darwin/amd64 windows/amd64 windows/arm64 linux/amd64 linux
 done
 ```
 
-Tray behaviour (clicks, menus, bounds) is checked by hand with
-`examples/minimal`; please say in the pull request on which OS versions you
+On Windows `SYSTRAY_SHOW=1 go test .` puts an icon into the notification area
+and works its menu; without it those tests are skipped. Beyond that, tray
+behaviour (clicks, menus, bounds) is checked by hand with `examples/minimal`; please say in the pull request on which OS versions you
 tried it.
 
 ## Conventions

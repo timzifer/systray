@@ -97,7 +97,7 @@ loop instead of competing for it. When nobody runs the loop, `New` returns
 ## Icons
 
 `IconPNG` and `IconImage` make an icon; `Template()` lets the macOS menu bar
-tint it. For a colored badge on a monochrome icon (a status dot, a progress
+or the Windows taskbar tint it. For a colored badge on a monochrome icon (a status dot, a progress
 ring) use `IconLayers`: the template layer is tinted like a template image,
 the overlay is drawn as it is.
 
@@ -108,8 +108,9 @@ _ = tray.SetIcon(icon)
 
 On macOS the tint is chosen each time the menu bar draws the icon, so it
 follows light, dark and a dark menu bar over a dark wallpaper without any
-appearance detection. On other platforms, and in menu items, the two layers
-are composed once.
+appearance detection. On Windows it is black on a light taskbar and white on a
+dark one, and follows when the user switches. On other platforms, and in menu
+items, the two layers are composed once.
 
 ## Menus
 
