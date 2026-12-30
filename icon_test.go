@@ -52,3 +52,48 @@ func TestIconLayersComposed(t *testing.T) {
 		t.Errorf("composed (1,0) = %v, want the overlay", c)
 	}
 }
+
+// TestTinted: on Windows a template image is black on a light taskbar and white on a dark one; an
+// overlay and an ordinary icon keep their colours.
+func TestTinted(t *testing.T) {
+	src := image.NewNRGBA(image.Rect(5, 5, 7, 6)) // half of it transparent, half red
+	src.Set(6, 5, color.NRGBA{R: 0xff, A: 0xff})
+	plain, err := IconImage(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ov := image.NewNRGBA(image.Rect(0, 0, 2, 1))
+	ov.Set(0, 0, color.NRGBA{G: 0xff, A: 0xff})
+	layered, err := IconLayers(src, ov)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var (
+		none  = color.NRGBA{}
+		red   = color.NRGBA{R: 0xff, A: 0xff}
+		green = color.NRGBA{G: 0xff, A: 0xff}
+		black = color.NRGBA{A: 0xff}
+		white = color.NRGBA{R: 0xff, G: 0xff, B: 0xff, A: 0xff}
+	)
+	for _, c := range []struct {
+		name  string
+		icon  Icon
+		light bool
+		want  [2]color.NRGBA
+	}{
+		{"plain, light", plain, true, [2]color.NRGBA{none, red}},
+		{"plain, dark", plain, false, [2]color.NRGBA{none, red}},
+		{"template, light", plain.Template(), true, [2]color.NRGBA{none, black}},
+		{"template, dark", plain.Template(), false, [2]color.NRGBA{none, white}},
+		{"layers, light", layered, true, [2]color.NRGBA{green, black}},
+		{"layers, dark", layered, false, [2]color.NRGBA{green, white}},
+	} {
+		img := c.icon.tinted(src, c.light)
+		b := img.Bounds()
+		for x, want := range c.want {
+			if got := color.NRGBAModel.Convert(img.At(b.Min.X+x, b.Min.Y)); got != want {
+				t.Errorf("%s: pixel %d is %v, want %v", c.name, x, got, want)
+			}
+		}
+	}
+}

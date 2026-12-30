@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"image"
 	"image/png"
 	"runtime"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"unsafe"
 
 	"golang.org/x/sys/windows"
+	"golang.org/x/sys/windows/registry"
 
 	"github.com/timzifer/systray/internal/pixels"
 	"github.com/timzifer/systray/internal/win32"
@@ -124,6 +126,10 @@ func wndProc(hwnd windows.HWND, msg uint32, wParam, lParam uintptr) uintptr {
 			p.event(event, at)
 		}
 		return 0
+	case msg == win32.WM_SETTINGCHANGE || msg == win32.WM_DISPLAYCHANGE || msg == win32.WM_DPICHANGED:
+		for _, p := range ui.trays {
+			p.redraw()
+		}
 	case msg == ui.taskbarCreated && msg != 0:
 		for _, p := range ui.trays {
 			_ = p.add() // nothing to report to; the next restart tries again
@@ -161,6 +167,8 @@ type platformTray struct {
 	id uint32
 
 	icon    windows.Handle // HICON, owned
+	image   Icon           // what icon was made from,
+	look    look           // and for what
 	menu    windows.Handle // HMENU, owned (DestroyMenu frees submenus too)
 	bitmaps []windows.Handle
 	tip     string
@@ -337,17 +345,48 @@ func smallIconSize() int {
 	return int(r)
 }
 
+// look is what an icon in the notification area depends on.
+type look struct {
+	size  int
+	light bool // the taskbar is light
+}
+
+func currentLook() look { return look{smallIconSize(), lightTaskbar()} }
+
+// lightTaskbar reads the colour of the taskbar from the user's settings: Windows has no function
+// for it. Tests replace it.
+var lightTaskbar = func() bool {
+	k, err := registry.OpenKey(registry.CURRENT_USER, `Software\Microsoft\Windows\CurrentVersion\Themes\Personalize`, registry.QUERY_VALUE)
+	if err != nil {
+		return false // before Windows 10 1903, which brought the light one
+	}
+	defer func() { _ = k.Close() }()
+	v, _, err := k.GetIntegerValue("SystemUsesLightTheme")
+	return err == nil && v != 0
+}
+
+// redraw makes the icon anew if the taskbar has changed its colour or scale.
+func (p *platformTray) redraw() {
+	if !p.image.IsZero() && p.look != currentLook() && p.applyIcon(p.image) == nil {
+		_ = p.modify(win32.NIF_ICON)
+	}
+}
+
 func (p *platformTray) applyIcon(icon Icon) error {
 	var h windows.Handle
+	now := currentLook()
 	if !icon.IsZero() {
-		bgra, size, err := iconPixels(icon, false)
+		img, err := decode(icon)
 		if err != nil {
 			return err
 		}
+		size := now.size
+		bgra := pixels.BGRA(pixels.Fit(icon.tinted(img, now.light), size), size, size, false)
 		if h, err = win32.NewIcon(size, bgra); err != nil {
 			return fmt.Errorf("systray: %w", err)
 		}
 	}
+	p.image, p.look = icon, now
 	if p.icon != 0 {
 		_, _, _ = win32.DestroyIcon.Call(uintptr(p.icon))
 	}
@@ -355,15 +394,12 @@ func (p *platformTray) applyIcon(icon Icon) error {
 	return nil
 }
 
-// iconPixels decodes icon and returns it fitted to the small icon size as
-// BGRA rows.
-func iconPixels(icon Icon, premultiply bool) ([]byte, int, error) {
+func decode(icon Icon) (image.Image, error) {
 	img, err := png.Decode(bytes.NewReader(icon.png))
 	if err != nil {
-		return nil, 0, fmt.Errorf("systray: decoding icon: %w", err)
+		return nil, fmt.Errorf("systray: decoding icon: %w", err)
 	}
-	size := smallIconSize()
-	return pixels.BGRA(pixels.Fit(img, size), size, size, premultiply), size, nil
+	return img, nil
 }
 
 func (p *platformTray) applyMenu(items []MenuItem) {
@@ -425,11 +461,12 @@ func (p *platformTray) buildMenu(items []MenuItem, next *uint32) windows.Handle 
 // menuBitmap renders a menu item icon: menus draw 32-bit bitmaps with
 // premultiplied alpha.
 func menuBitmap(icon Icon) (windows.Handle, error) {
-	bgra, size, err := iconPixels(icon, true)
+	img, err := decode(icon)
 	if err != nil {
 		return 0, err
 	}
-	return win32.NewBitmap32(size, size, bgra)
+	size := smallIconSize()
+	return win32.NewBitmap32(size, size, pixels.BGRA(pixels.Fit(img, size), size, size, true))
 }
 
 // menuLabel escapes '&', which menus take as the mnemonic prefix.

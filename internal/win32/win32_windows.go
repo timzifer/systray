@@ -73,11 +73,14 @@ func Load() error {
 
 // Messages and flags (WinUser.h, shellapi.h, wingdi.h).
 const (
-	WM_NULL        = 0x0000
-	WM_DESTROY     = 0x0002
-	WM_CONTEXTMENU = 0x007B
-	WM_USER        = 0x0400
-	WM_APP         = 0x8000
+	WM_NULL          = 0x0000
+	WM_DESTROY       = 0x0002
+	WM_SETTINGCHANGE = 0x001A
+	WM_CONTEXTMENU   = 0x007B
+	WM_DISPLAYCHANGE = 0x007E
+	WM_DPICHANGED    = 0x02E0
+	WM_USER          = 0x0400
+	WM_APP           = 0x8000
 
 	NIN_SELECT    = WM_USER + 0
 	NIN_KEYSELECT = WM_USER + 1
